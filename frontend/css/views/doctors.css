@@ -1,0 +1,307 @@
+/* doctors view — styles scoped with the .doc- prefix (see README-FRONTEND.md). */
+
+/* ----------------------------------------------------------------- toolbar */
+
+.doc-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 20px;
+}
+
+.doc-toolbar-top {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.doc-search {
+  flex: 0 1 340px;
+  min-width: 0;
+}
+
+.doc-search .input {
+  width: 100%;
+}
+
+.doc-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+
+.doc-summary strong {
+  color: var(--text);
+  font-weight: var(--fw-semibold);
+}
+
+.doc-summary-dot {
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--success);
+  box-shadow: 0 0 0 3px var(--success-bg);
+}
+
+.doc-summary-dot.is-none {
+  background: var(--neutral);
+  box-shadow: 0 0 0 3px var(--neutral-bg);
+}
+
+.doc-add {
+  margin-left: auto;
+  flex: 0 0 auto;
+}
+
+.doc-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.doc-filters .chip {
+  padding: 0 10px;
+  gap: 5px;
+}
+
+/* Colour roles: inactive department chips are neutral with the department icon in its
+   colour; only the active chip is tinted (department colour, or dark for "All"). */
+.doc-filters .chip-filter.chip-dept:not([aria-pressed="true"]) {
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--text-2);
+  font-weight: var(--fw-medium);
+}
+
+.doc-filters .chip-filter.chip-dept:not([aria-pressed="true"]):hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+/* -------------------------------------------------------------------- grid */
+
+.doc-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr));
+  gap: 16px;
+}
+
+.doc-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 18px 18px 14px;
+  /* --spot: the global cursor spotlight (motion.css) fades in/out instead of snapping */
+  transition: --spot 320ms var(--ease), border-color var(--t) var(--ease), box-shadow var(--t) var(--ease);
+}
+
+.doc-card:hover {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-2);
+}
+
+.doc-card-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  min-width: 0;
+}
+
+.doc-avatar {
+  position: relative;
+  flex: 0 0 auto;
+  line-height: 0;
+}
+
+/* Small presence dot on the avatar mirrors the switch */
+.doc-avatar::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 1px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--success);
+  border: 2px solid var(--surface);
+  transition: background-color var(--t-slow) var(--ease);
+}
+
+.doc-card.is-off .doc-avatar::after {
+  background: var(--neutral);
+}
+
+.doc-card-text {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.doc-name {
+  transition: color var(--t-slow) var(--ease);
+  font-size: var(--fs-md);
+  font-weight: var(--fw-bold);
+  letter-spacing: -0.01em;
+  line-height: var(--lh-snug);
+  color: var(--text);
+}
+
+.doc-qual {
+  margin-top: 2px;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.doc-chip {
+  margin-top: 10px;
+}
+
+.doc-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.doc-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  color: var(--success);
+  transition: color var(--t-slow) var(--ease);
+}
+
+/* The status word crossfades when the switch flips. */
+.doc-status [data-status-text].is-swapped {
+  animation: doc-status-in 280ms var(--ease-out) both;
+}
+
+@keyframes doc-status-in {
+  from { opacity: 0; transform: translateY(2px); }
+}
+
+.doc-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.doc-card.is-off .doc-status {
+  color: var(--text-3);
+}
+
+/* Off-duty doctors recede but stay readable */
+.doc-avatar .avatar {
+  transition: filter var(--t-slow) var(--ease), opacity var(--t-slow) var(--ease);
+}
+
+.doc-card.is-off .doc-avatar .avatar {
+  filter: grayscale(1);
+  opacity: 0.7;
+}
+
+.doc-card.is-off .doc-name {
+  color: var(--text-2);
+}
+
+.doc-chip {
+  transition: opacity var(--t-slow) var(--ease);
+}
+
+.doc-card.is-off .doc-chip {
+  opacity: 0.75;
+}
+
+.doc-card[aria-busy="true"] .doc-switch {
+  pointer-events: none;
+  opacity: 0.7;
+}
+
+.doc-switch {
+  cursor: pointer;
+}
+
+/* Newly added doctor: the shared entrance (motion.css) plus one quiet ring in the
+   "just changed" colour used by .motion-updated, fading out over 1.6 s. */
+.doc-card.is-new {
+  animation:
+    motion-enter var(--motion-enter, 320ms) var(--ease-out) both,
+    doc-new 1.6s var(--ease-out) 1;
+}
+
+@keyframes doc-new {
+  0%,
+  35% {
+    border-color: color-mix(in srgb, var(--primary) 55%, var(--border));
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 16%, transparent), var(--shadow-2);
+  }
+  100% {
+    border-color: var(--border);
+    box-shadow: var(--shadow-1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .doc-card.is-new {
+    animation: none;
+    border-color: color-mix(in srgb, var(--primary) 55%, var(--border));
+  }
+}
+
+/* -------------------------------------------------------------- responsive */
+
+@media (max-width: 899px) {
+  .doc-toolbar-top {
+    flex-wrap: wrap;
+  }
+
+  .doc-search {
+    flex: 1 1 100%;
+    order: 2;
+  }
+
+  .doc-summary {
+    order: 1;
+  }
+
+  .doc-add {
+    order: 1;
+  }
+}
+
+@media (max-width: 639px) {
+  .doc-toolbar {
+    padding: 14px;
+  }
+
+  /* Chips scroll horizontally instead of wrapping into a tall block */
+  .doc-filters {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin: 0 -14px;
+    padding: 14px 14px 2px;
+    scrollbar-width: none;
+  }
+
+  .doc-filters::-webkit-scrollbar {
+    display: none;
+  }
+
+  .doc-filters .chip {
+    flex: 0 0 auto;
+  }
+}

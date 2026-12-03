@@ -1,0 +1,306 @@
+/* departments view — styles scoped with the .depts- prefix (see README-FRONTEND.md). */
+
+/* ------------------------------------------------------------ summary strip */
+
+.depts-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 0;
+}
+
+.depts-summary-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px 20px;
+  min-width: 0;
+}
+
+.depts-summary-item + .depts-summary-item {
+  border-left: 1px solid var(--border);
+}
+
+.depts-summary-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-sm);
+  background: var(--tone-bg);
+  color: var(--tone);
+}
+
+.depts-summary-label {
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  color: var(--text-3);
+}
+
+.depts-summary-value {
+  margin-top: 2px;
+  font-size: var(--fs-xl);
+  font-weight: var(--fw-semibold);
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+  color: var(--text);
+}
+
+.depts-summary-of {
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  letter-spacing: 0;
+  color: var(--text-3);
+}
+
+.depts-summary-hint {
+  margin-top: 2px;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* -------------------------------------------------------------------- grid */
+
+.depts-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr));
+  gap: 16px;
+}
+
+/* -------------------------------------------------------------------- card */
+
+.depts-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overflow: hidden;
+  /* --spot: the global cursor spotlight (motion.css) fades in/out instead of snapping */
+  transition: --spot 320ms var(--ease), border-color var(--t) var(--ease), box-shadow var(--t) var(--ease);
+}
+
+/* Department colour accent along the top edge */
+.depts-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: var(--dept, var(--primary));
+}
+
+.depts-card:hover,
+.depts-card:focus-within {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-2);
+}
+
+.depts-card-skeleton::before {
+  background: var(--border);
+}
+
+.depts-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.depts-card-heading {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.depts-card-name {
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-bold);
+  letter-spacing: -0.015em;
+  line-height: var(--lh-tight);
+  color: var(--text);
+}
+
+.depts-card-sub {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 4px;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+
+/* The estimate is the number a front-desk person is looking for. The panel is neutral:
+   department colour is identity only (icon tile + top rule); the status badge carries the
+   Quiet / Steady / Busy reading. */
+.depts-card-wait {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--r);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.depts-level {
+  flex: 0 0 auto;
+  display: inline-flex;
+}
+
+.depts-level > .badge {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 25%, transparent);
+}
+
+[data-theme="dark"] .depts-level > .badge {
+  background: var(--tone-bg);
+}
+
+/* Load level changed on a poll: fade the new badge in rather than jump. */
+.depts-level.is-swapped > .badge {
+  animation: depts-swap 320ms var(--ease-out) both;
+}
+
+@keyframes depts-swap {
+  from { opacity: 0; transform: translateY(3px); }
+}
+
+/* Live values that tween get a tight highlight box (motion.css .motion-updated). */
+.depts-card [data-f],
+.depts-summary [data-sum] {
+  border-radius: 4px;
+}
+
+.depts-wait-value {
+  margin-top: 2px;
+  font-size: var(--fs-2xl);
+  font-weight: var(--fw-semibold);
+  letter-spacing: -0.04em;
+  line-height: 1.15;
+  color: var(--text);
+}
+
+.depts-card-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.depts-metric-label {
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  color: var(--text-3);
+}
+
+.depts-metric-value {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
+  color: var(--text);
+}
+
+.depts-metric-value .progress {
+  height: 5px;
+}
+
+.depts-fees {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--border);
+}
+
+.depts-fees div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.depts-fees dt {
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+
+.depts-fees dd {
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  color: var(--text);
+}
+
+.depts-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.depts-queue-link {
+  margin-left: auto;
+}
+
+.depts-footnote {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+
+/* -------------------------------------------------------------- responsive */
+
+@media (max-width: 1199px) {
+  .depts-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .depts-summary-item:nth-child(3) {
+    border-left: 0;
+  }
+
+  .depts-summary-item:nth-child(n + 3) {
+    border-top: 1px solid var(--border);
+  }
+}
+
+@media (max-width: 479px) {
+  .depts-summary-item {
+    padding: 14px;
+    gap: 10px;
+  }
+
+  .depts-summary-icon {
+    width: 32px;
+    height: 32px;
+  }
+
+  .depts-card-actions {
+    flex-wrap: wrap;
+  }
+
+  .depts-card-actions .btn {
+    flex: 1 1 auto;
+  }
+
+  .depts-queue-link {
+    margin-left: 0;
+  }
+}
+
+/* progressBar(tone) puts .tone-* on the same element as .progress, which resets --tone later in
+   components.css — re-apply the tone here with higher specificity. */
+.depts-card .progress.tone-success { --tone: var(--success); }
+.depts-card .progress.tone-warning { --tone: var(--warning); }
+.depts-card .progress.tone-danger { --tone: var(--danger); }
+
+.depts-metric-unit {
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  color: var(--text-3);
+}

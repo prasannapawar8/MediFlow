@@ -1,0 +1,155 @@
+/* ==========================================================================
+   Views — screen-specific styles.
+
+   RULES FOR SCREEN ENGINEERS
+   * Add your styles ONLY inside your own section below. Do not edit tokens.css,
+     base.css, layout.css or components.css — ask the foundation owner instead.
+   * Prefix every selector with your view class (.view-<id>) or a view-specific
+     class prefix (e.g. .dash-, .reg-, .queue-) so sections never collide.
+   * Use tokens (var(--text-2), var(--surface-2), var(--r-lg) …), never raw hex, so
+     dark mode keeps working. Department colour: var(--dept) set via deptStyle(name).
+   * Reuse components first (.card, .stat-card, .badge, .table …).
+   ========================================================================== */
+
+
+/* ==========================================================================
+   SHARED VIEW SCAFFOLDING (foundation)
+   ========================================================================== */
+
+/* Optional in-page header (the topbar already shows title/subtitle):
+   <div class="view-header"><div><h2 class="view-title">…</h2><p class="view-sub">…</p></div>
+   <div class="view-actions">…buttons…</div></div> */
+.view-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.view-title {
+  font-size: var(--fs-2xl);
+  font-weight: var(--fw-bold);
+  letter-spacing: -0.02em;
+}
+
+.view-sub {
+  margin-top: 4px;
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+}
+
+.view-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* Vertical rhythm between top-level blocks of a view */
+.view-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* Main column + side column (forms with a summary, lists with a detail panel).
+   <div class="page-grid"><div>main</div><aside>side</aside></div> */
+.page-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
+  gap: 20px;
+  align-items: start;
+}
+
+/* Two equal columns */
+.page-grid.is-even {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* Side column on the left (e.g. booking form + wide list) */
+.page-grid.is-aside-left {
+  grid-template-columns: minmax(320px, 420px) minmax(0, 1fr);
+}
+
+/* Keep the side column visible while scrolling long forms */
+.page-grid > .is-sticky {
+  position: sticky;
+  top: calc(var(--topbar-h) + 20px);
+}
+
+@media (max-width: 1099px) {
+  .page-grid,
+  .page-grid.is-even,
+  .page-grid.is-aside-left {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .page-grid > .is-sticky {
+    position: static;
+  }
+}
+
+/* Placeholder screens (removed when the real views land) */
+.placeholder-card {
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+.placeholder-chips {
+  padding: 8px 0 0;
+}
+
+.display-placeholder {
+  position: relative;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 32px;
+  color: #E6ECF5;
+  background: radial-gradient(1200px 600px at 20% -10%, #16305E 0%, transparent 60%), #0A1324;
+}
+
+.display-placeholder-inner {
+  text-align: center;
+}
+
+.display-placeholder-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  margin-bottom: 20px;
+  border-radius: var(--r-xl);
+  background: rgba(76, 141, 255, 0.14);
+  color: #8AB4FF;
+}
+
+.display-placeholder h1 {
+  color: #fff;
+  font-size: var(--fs-4xl);
+}
+
+.display-placeholder-clock {
+  margin-top: 10px;
+  font-size: var(--fs-3xl);
+  color: #A3B1C6;
+}
+
+.display-placeholder-text {
+  margin-top: 16px;
+  color: #6B7A93;
+}
+
+.display-exit {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  --btn-fg: #A3B1C6;
+  --btn-hover-bg: rgba(255, 255, 255, 0.08);
+}
+
+
+/* Per-screen styles live in css/views/<view>.css (one file per view, linked in index.html). */

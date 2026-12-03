@@ -1,0 +1,72 @@
+{
+  "model": "RandomForestRegressor",
+  "n_estimators": 100,
+  "trained_at": "2026-12-03T12:04:41",
+  "dataset": "synthetic-queueing-v2",
+  "n_samples": 600,
+  "train_size": 450,
+  "test_size": 150,
+  "metrics": {
+    "mae": 10.25,
+    "rmse": 16.86,
+    "r2": 0.938,
+    "cv_mae_mean": 14.98,
+    "cv_mae_std": 1.05
+  },
+  "feature_importance": [
+    {
+      "feature": "queue_size",
+      "importance": 0.4633
+    },
+    {
+      "feature": "avg_service_time",
+      "importance": 0.344
+    },
+    {
+      "feature": "doctors_available",
+      "importance": 0.1729
+    },
+    {
+      "feature": "hour_of_day",
+      "importance": 0.0197
+    }
+  ],
+  "feature_ranges": {
+    "queue_size": {
+      "min": 0,
+      "max": 40
+    },
+    "avg_service_time": {
+      "min": 5.0,
+      "max": 30.0
+    },
+    "hour_of_day": {
+      "min": 8,
+      "max": 20
+    },
+    "doctors_available": {
+      "min": 1,
+      "max": 6
+    }
+  },
+  "load_rule": "queue_size <= min(40, 12*doctors_available)",
+  "max_queue_per_doctor": 12,
+  "target_range": {
+    "min": 1.6,
+    "max": 360.0
+  },
+  "features": [
+    "queue_size",
+    "avg_service_time",
+    "hour_of_day",
+    "doctors_available"
+  ],
+  "target": "waiting_time (minutes)",
+  "params": {
+    "seed": 42,
+    "test_fraction": 0.25,
+    "min_samples_leaf": 2
+  },
+  "sklearn_version": "1.9.1",
+  "note": "Synthetic data; metrics show the pipeline works, not real-hospital accuracy."
+}

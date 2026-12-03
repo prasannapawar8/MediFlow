@@ -1,0 +1,822 @@
+/* ==========================================================================
+   Dashboard (.dash-*)
+   ========================================================================== */
+
+/* ---------------------------------------------------------------- hero */
+
+.dash-hero {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 20px 32px;
+  padding: 28px 30px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+  background:
+    linear-gradient(115deg, var(--primary-50) 0%, color-mix(in srgb, var(--primary-50) 35%, var(--surface)) 46%, var(--surface) 78%);
+  box-shadow: var(--shadow-1);
+  overflow: hidden;
+  isolation: isolate;
+}
+
+/* Ambient light: one soft, primary-tinted pool of light that wanders the hero over ~36 s.
+   Transform-only and very low contrast, so it reads as depth rather than motion. */
+.dash-hero::before {
+  content: "";
+  position: absolute;
+  z-index: -2;
+  top: -60%;
+  left: 38%;
+  width: 640px;
+  height: 640px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--primary) 11%, transparent), transparent);
+  pointer-events: none;
+  animation: dash-ambient 36s ease-in-out infinite alternate;
+}
+
+[data-theme="dark"] .dash-hero::before {
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--primary) 15%, transparent), transparent);
+}
+
+@keyframes dash-ambient {
+  0% { transform: translate(0, 0) scale(1); }
+  35% { transform: translate(-22%, 18%) scale(1.1); }
+  70% { transform: translate(18%, 30%) scale(0.95); }
+  100% { transform: translate(34%, 6%) scale(1.05); }
+}
+
+/* A faint ECG trace behind the actions: the one decorative element on the page.
+   It draws itself once on arrival (drawPath in dashboard.js) and then stays still. */
+.dash-hero-trace {
+  position: absolute;
+  right: -20px;
+  top: 22px;
+  width: min(56%, 680px);
+  height: 96px;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.dash-hero-trace path {
+  fill: none;
+  stroke: var(--primary);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  opacity: 0.14;
+  /* No vector-effect: the draw-on uses the path's own length, which must match the dashes. */
+}
+
+.dash-hero-text {
+  min-width: 0;
+  max-width: 62ch;
+}
+
+.dash-hero-date {
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  color: var(--primary);
+}
+
+.dash-hero-title {
+  margin-top: 4px;
+  font-size: var(--fs-3xl);
+  font-weight: var(--fw-heavy);
+  letter-spacing: -0.03em;
+  line-height: var(--lh-tight);
+}
+
+.dash-hero-summary {
+  margin-top: 8px;
+  font-size: var(--fs-md);
+  color: var(--text-2);
+  line-height: var(--lh-snug);
+}
+
+.dash-hero-summary strong {
+  color: var(--text);
+  font-weight: var(--fw-semibold);
+}
+
+.dash-summary-skel {
+  display: inline-block;
+  width: 340px;
+  max-width: 100%;
+  height: 14px;
+}
+
+.dash-hero-status {
+  margin-top: 10px;
+  min-height: 18px;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+
+.dash-updated,
+.dash-stale {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dash-stale {
+  padding: 3px 10px;
+  border-radius: var(--r-full);
+  background: var(--warning-bg);
+  color: var(--warning);
+  font-weight: var(--fw-medium);
+}
+
+.dash-hero-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-bottom: 2px;
+}
+
+@media (max-width: 1199px) {
+  .dash-hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dash-hero-actions {
+    justify-content: flex-start;
+  }
+}
+
+/* ---------------------------------------------------------------- body */
+
+.dash-body {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.dash-stat-link {
+  display: block;
+  border-radius: var(--r-lg);
+  color: inherit;
+  text-decoration: none;
+}
+
+.dash-stat-link .stat-card {
+  height: 100%;
+  /* keep --spot in the list so the global cursor spotlight fades instead of snapping */
+  transition: --spot 320ms var(--ease), border-color var(--t) var(--ease), box-shadow var(--t) var(--ease);
+}
+
+.dash-stat-link:hover .stat-card {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-2);
+}
+
+.dash-stat-link:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.dash-skel-icon {
+  width: 42px;
+  height: 42px;
+  flex: 0 0 auto;
+}
+
+.dash-skel-chart {
+  height: 220px;
+}
+
+/* Metrics strip: one card, three segments split by hairlines. */
+.dash-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 0;
+}
+
+.dash-metrics > .skeleton-group {
+  grid-column: 1 / -1;
+  padding: 20px;
+}
+
+.dash-metric {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 20px;
+  color: inherit;
+  text-decoration: none;
+  min-width: 0;
+}
+
+.dash-metric + .dash-metric {
+  border-left: 1px solid var(--border);
+}
+
+.dash-metric.is-link {
+  transition: background-color var(--t-fast) var(--ease);
+  border-radius: 0 var(--r-lg) var(--r-lg) 0;
+}
+
+.dash-metric.is-link:hover {
+  background: var(--surface-2);
+}
+
+.dash-metric.is-link:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
+.dash-metric-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--r-sm);
+  background: var(--tone-bg);
+  color: var(--tone);
+}
+
+.dash-metric-label {
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  color: var(--text-3);
+}
+
+.dash-metric-value {
+  margin-top: 1px;
+  font-size: var(--fs-xl);
+  font-weight: var(--fw-semibold);
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+
+.dash-metric-of {
+  color: var(--text-3);
+  font-weight: var(--fw-medium);
+}
+
+.dash-metric-hint {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  text-align: right;
+}
+
+/* Staffing meter: a good/bad reading, so it uses the status tones set from JS
+   (tone-success / tone-warning / tone-danger), never the violet consult colour. */
+.dash-metric-meter {
+  width: 84px;
+  height: 6px;
+  border-radius: var(--r-full);
+  background: var(--surface-3);
+  overflow: hidden;
+}
+
+.dash-metric-meter > span {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--tone, var(--success));
+  transition: width 600ms var(--ease-out), background-color var(--t-slow) var(--ease);
+}
+
+/* Main grid: wide column (load + chart) + activity feed that matches its height. */
+.dash-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 390px);
+  gap: 20px;
+  align-items: stretch;
+}
+
+.dash-col-main {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.dash-col-side {
+  position: relative;
+  min-width: 0;
+}
+
+.dash-activity {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 8px;
+}
+
+.dash-activity .section-header {
+  flex: 0 0 auto;
+}
+
+.dash-activity-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0 calc(var(--card-pad) * -1);
+  padding: 0 var(--card-pad);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.dash-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 10px 3px 8px;
+  border-radius: var(--r-full);
+  background: var(--success-bg);
+  color: var(--success);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+}
+
+/* ------------------------------------------------------ department load */
+
+.dash-legend {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+}
+
+.dash-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dash-swatch {
+  width: 12px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--text-2);
+}
+
+.dash-swatch.is-consult {
+  background: color-mix(in srgb, var(--text-2) 38%, transparent);
+}
+
+.dash-dept-head,
+.dash-dept-row {
+  display: grid;
+  grid-template-columns: minmax(150px, 190px) minmax(0, 1fr) 132px;
+  align-items: center;
+  gap: 16px;
+}
+
+.dash-dept-head {
+  padding: 0 10px 8px;
+  border-bottom: 1px solid var(--border);
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-semibold);
+  color: var(--text-3);
+}
+
+.dash-dept-head span:last-child {
+  text-align: right;
+  padding-right: 24px;
+}
+
+.dash-dept-list {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dash-dept-row {
+  padding: 9px 10px;
+  border-radius: var(--r);
+  color: inherit;
+  text-decoration: none;
+  transition: background-color var(--t-fast) var(--ease);
+}
+
+.dash-dept-row:hover {
+  background: var(--surface-2);
+}
+
+.dash-dept-row:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 0;
+}
+
+.dash-dept-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+}
+
+.dash-dept-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--r-sm);
+  background: color-mix(in srgb, var(--dept) 12%, transparent);
+  color: var(--dept);
+}
+
+[data-theme="dark"] .dash-dept-icon {
+  background: color-mix(in srgb, var(--dept) 20%, transparent);
+  color: color-mix(in srgb, var(--dept) 70%, #fff);
+}
+
+.dash-dept-load {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.dash-bar {
+  flex: 1 1 auto;
+  display: flex;
+  gap: 2px;
+  height: 10px;
+  border-radius: var(--r-full);
+  background: var(--surface-3);
+  overflow: hidden;
+}
+
+/* Widths change in place on every poll, so the bars glide instead of restarting. */
+.dash-bar-seg {
+  display: block;
+  height: 100%;
+  min-width: 4px;
+  transition: width 500ms var(--ease-out), min-width 500ms var(--ease-out);
+  transform-origin: left center;
+}
+
+.dash-bar-seg.is-empty {
+  min-width: 0;
+}
+
+.dash-bar-seg.is-waiting {
+  background: var(--dept);
+}
+
+.dash-bar-seg.is-consult {
+  background: color-mix(in srgb, var(--dept) 38%, transparent);
+}
+
+.dash-bar-seg.is-consult,
+.dash-bar:not(.has-consult) .dash-bar-seg.is-waiting {
+  border-radius: 0 var(--r-full) var(--r-full) 0;
+}
+
+/* First render only: bars grow out, following the row stagger (35 ms per row). */
+.dash-dept-list.is-intro .dash-bar-seg {
+  animation: dash-grow 600ms var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 35ms + 80ms);
+}
+
+@keyframes dash-grow {
+  from { transform: scaleX(0); }
+}
+
+.dash-dept-counts {
+  display: inline-flex;
+  gap: 3px;
+  flex: 0 0 auto;
+  min-width: 40px;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+}
+
+.dash-dept-wait {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+}
+
+.dash-dept-chev {
+  color: var(--text-3);
+  opacity: 0.5;
+  transition: opacity var(--t-fast) var(--ease), transform var(--t-fast) var(--ease);
+}
+
+.dash-dept-row:hover .dash-dept-chev {
+  opacity: 1;
+  transform: translateX(2px);
+}
+
+/* ----------------------------------------------------- hourly bar chart */
+
+.dash-chart {
+  position: relative;
+  min-height: 220px;
+}
+
+.dash-chart-svg {
+  display: block;
+  overflow: visible;
+}
+
+.dash-grid {
+  stroke: var(--border);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+
+.dash-grid.is-base {
+  stroke: var(--border-strong);
+}
+
+.dash-axis-y,
+.dash-axis-x {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  fill: var(--text-3);
+}
+
+.dash-axis-x.is-now {
+  fill: var(--primary);
+  font-weight: var(--fw-bold);
+}
+
+.dash-col-bar {
+  fill: color-mix(in srgb, var(--primary) 34%, var(--surface));
+  transition: fill var(--t-fast) var(--ease);
+  /* Columns scale from the baseline (intro grow and refresh tween). */
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+
+.dash-chart-svg.is-intro .dash-col-bar {
+  animation: dash-col-grow 560ms var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 30ms + 120ms);
+}
+
+@keyframes dash-col-grow {
+  from { transform: scaleY(0); }
+}
+
+[data-theme="dark"] .dash-col-bar {
+  fill: color-mix(in srgb, var(--primary) 42%, var(--surface));
+}
+
+.dash-col.is-now .dash-col-bar {
+  fill: var(--primary);
+}
+
+.dash-col.is-hover .dash-col-bar {
+  fill: color-mix(in srgb, var(--primary) 60%, var(--surface));
+}
+
+.dash-col.is-now.is-hover .dash-col-bar {
+  fill: var(--primary-600);
+}
+
+.dash-col-band {
+  fill: var(--primary-50);
+}
+
+.dash-col-zero {
+  fill: var(--border-strong);
+}
+
+.dash-col-value {
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: var(--fw-semibold);
+  fill: var(--text);
+}
+
+.dash-col-hit {
+  fill: transparent;
+  cursor: default;
+}
+
+.dash-chart-tip {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 7px 10px;
+  border-radius: var(--r-sm);
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-2);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.dash-chart-tip strong {
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  color: var(--text);
+}
+
+.dash-chart-tip span {
+  color: var(--text-3);
+}
+
+/* -------------------------------------------------------- activity feed */
+
+.dash-feed {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dash-feed-item {
+  position: relative;
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: start;
+  padding: 10px 0;
+}
+
+.dash-feed-item + .dash-feed-item {
+  border-top: 1px solid var(--border);
+}
+
+.dash-feed-icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--tone-bg);
+  color: var(--tone);
+}
+
+.dash-feed-msg {
+  padding-top: 5px;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-snug);
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+
+.dash-feed-time {
+  padding-top: 6px;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+.dash-token-btn {
+  height: 20px;
+  padding: 0 6px;
+  margin-right: 1px;
+  font-size: var(--fs-xs);
+  cursor: pointer;
+  vertical-align: 1px;
+  transition: border-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease);
+}
+
+.dash-token-btn:hover {
+  border-color: var(--primary);
+  background: var(--primary-50);
+  color: var(--primary);
+}
+
+.dash-token-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* ----------------------------------------------------------- responsive */
+
+@media (max-width: 1279px) {
+  .dash-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dash-activity {
+    position: static;
+  }
+
+  .dash-activity-scroll {
+    max-height: 460px;
+  }
+}
+
+@media (max-width: 1023px) {
+  .dash-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 859px) {
+  .dash-metrics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dash-metric + .dash-metric {
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
+
+  .dash-metric.is-link {
+    border-radius: 0 0 var(--r-lg) var(--r-lg);
+  }
+}
+
+@media (max-width: 719px) {
+  .dash-hero {
+    padding: 22px 20px;
+  }
+
+  .dash-hero-title {
+    font-size: var(--fs-2xl);
+  }
+
+  .dash-hero-trace {
+    display: none;
+  }
+
+  .dash-hero-actions {
+    width: 100%;
+  }
+
+  .dash-hero-actions .btn-primary,
+  .dash-hero-actions .btn-secondary {
+    flex: 1 1 160px;
+  }
+
+  .dash-hero-actions .btn-ghost {
+    flex: 1 1 100%;
+  }
+
+  .dash-dept-head {
+    display: none;
+  }
+
+  .dash-dept-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "name wait"
+      "load load";
+    row-gap: 8px;
+  }
+
+  .dash-dept-name { grid-area: name; }
+  .dash-dept-wait { grid-area: wait; }
+  .dash-dept-load { grid-area: load; padding-left: 40px; }
+}
+
+@media (max-width: 479px) {
+  .dash-stats {
+    gap: 10px;
+  }
+
+  .dash-stats .stat-card {
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px;
+  }
+
+  .dash-stats .stat-value {
+    font-size: var(--fs-2xl);
+  }
+
+  .dash-legend {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dash-hero::before,
+  .dash-dept-list.is-intro .dash-bar-seg,
+  .dash-chart-svg.is-intro .dash-col-bar {
+    animation: none;
+  }
+}
+
+/* Live-value flash (motion.css .motion-updated) should hug the number, not the whole row. */
+.dash-stat-link .stat-value,
+.dash-metric-value,
+.dash-dept-counts [data-count] {
+  width: fit-content;
+}
+
+.dash-stat-link .stat-value,
+.dash-dept-counts [data-count] {
+  padding-inline: 4px;
+  margin-inline: -4px;
+}

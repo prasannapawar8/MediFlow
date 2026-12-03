@@ -1,0 +1,806 @@
+/* queue view — styles scoped with the view prefix (see README-FRONTEND.md). */
+
+.queue-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  transition: opacity var(--t) var(--ease);
+}
+
+.queue-panel.is-switching .queue-board,
+.queue-panel.is-switching .queue-head > * {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.queue-panel .queue-board,
+.queue-panel .queue-head > * {
+  transition: opacity var(--t-fast) var(--ease);
+}
+
+/* ---------------------------------------------------------------- tabs */
+
+.queue-tabs-bar {
+  margin-bottom: -4px;
+}
+
+/* One sliding underline (js: slidingMarker) replaces the per-tab static ::after underline. */
+.queue-tabs {
+  position: relative;
+  border-bottom: 0;
+  box-shadow: inset 0 -1px 0 var(--border);
+}
+
+.queue-tab-marker {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 0;
+  height: 2px;
+  opacity: 0;
+  pointer-events: none;
+  transition: transform var(--motion-move) var(--ease-out), width var(--motion-move) var(--ease-out), opacity 150ms linear;
+}
+
+.queue-tab-marker::before {
+  content: "";
+  position: absolute;
+  inset: 0 10px;
+  border-radius: 2px 2px 0 0;
+  background: var(--primary);
+}
+
+.queue-tab {
+  --dept: var(--primary);
+}
+
+.queue-tabs .queue-tab[aria-selected="true"]::after {
+  display: none;
+}
+
+.queue-tab-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--dept);
+  flex: 0 0 auto;
+}
+
+.queue-tab .tab-count {
+  transition: background-color var(--t) var(--ease), color var(--t) var(--ease);
+}
+
+.queue-tab:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
+/* ---------------------------------------------------------------- head */
+
+.queue-head {
+  --dept: var(--primary);
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  flex-wrap: wrap;
+  padding: 18px 20px;
+  overflow: hidden;
+}
+
+.queue-head::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 2px;
+  background: var(--dept);
+  transition: background-color var(--t) var(--ease);
+}
+
+.queue-head .dept-icon {
+  transition: background-color var(--t) var(--ease), color var(--t) var(--ease);
+}
+
+.queue-head-id {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.queue-head-text {
+  min-width: 0;
+}
+
+.queue-head-title {
+  font-size: var(--fs-xl);
+  font-weight: var(--fw-bold);
+  letter-spacing: -0.015em;
+  line-height: var(--lh-tight);
+}
+
+.queue-head-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+
+.queue-head-meta li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.queue-head-meta .icon {
+  color: var(--text-3);
+}
+
+.queue-head-meta li.text-danger .icon {
+  color: currentColor;
+}
+
+.queue-head-meta b {
+  font-weight: var(--fw-semibold);
+  color: var(--text);
+}
+
+.queue-head-live {
+  color: var(--success);
+  font-weight: var(--fw-semibold);
+  gap: 7px !important;
+}
+
+.queue-head-live .text-warning {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.queue-head-live .text-warning .icon {
+  color: currentColor;
+}
+
+.queue-head-counts {
+  display: flex;
+  align-items: stretch;
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  background: var(--surface-2);
+}
+
+.queue-count {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 96px;
+  padding: 9px 16px;
+}
+
+.queue-count + .queue-count {
+  border-left: 1px solid var(--border);
+}
+
+.queue-count-value {
+  font-size: var(--fs-xl);
+  font-weight: var(--fw-semibold);
+  line-height: 1.1;
+  color: var(--text);
+}
+
+.queue-count-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+.queue-count-label::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--tone);
+}
+
+.queue-head-action {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  min-width: 200px;
+}
+
+.queue-call {
+  min-width: 168px;
+}
+
+.queue-next {
+  max-width: 260px;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.queue-next .mono {
+  color: var(--text);
+}
+
+/* --------------------------------------------------------------- board */
+
+.queue-board {
+  position: relative; /* flip root: leaving cards are ghosted here */
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: stretch;
+}
+
+.queue-board-error {
+  grid-column: 1 / -1;
+}
+
+.queue-col {
+  display: flex;
+  flex-direction: column;
+  min-height: 220px;
+}
+
+/* while cards travel between columns they may cross the column edges */
+.queue-board.is-flipping .queue-col {
+  overflow: visible;
+}
+
+/* a completed patient fading out where their card was (js: queue/motion.js) */
+.queue-board > .queue-ghost {
+  position: absolute;
+  z-index: 2;
+  margin: 0;
+  list-style: none;
+  background: var(--surface);
+  border-bottom: 0;
+  border-radius: var(--r-sm);
+  pointer-events: none;
+}
+
+.queue-col-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 14px 16px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.queue-col-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--tone);
+  box-shadow: 0 0 0 3px var(--tone-bg);
+}
+
+.queue-col-title {
+  font-size: var(--fs-md);
+  font-weight: var(--fw-bold);
+  margin-left: 2px;
+}
+
+.queue-col-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: var(--r-full);
+  background: var(--tone-bg);
+  color: var(--tone);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+}
+
+.queue-col-hint {
+  margin-left: auto;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+
+.queue-col-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.queue-col-skeleton {
+  padding: 16px;
+}
+
+.queue-col .empty {
+  padding: 32px 16px 28px;
+}
+
+.queue-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* --------------------------------------------------------------- items */
+
+.queue-item {
+  position: relative;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+  transition: background-color var(--t-fast) var(--ease);
+}
+
+.queue-item:last-child {
+  border-bottom: 0;
+}
+
+.queue-item:hover {
+  background: var(--surface-2);
+}
+
+/* red left edge for emergencies */
+.queue-item.is-emergency {
+  background: color-mix(in srgb, var(--danger) 4%, var(--surface));
+}
+
+.queue-item.is-emergency:hover {
+  background: color-mix(in srgb, var(--danger) 7%, var(--surface));
+}
+
+.queue-item.is-emergency::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: var(--danger);
+}
+
+/* arrival tint in the column's status colour: a card that just moved or arrived (never on idle polls).
+   No end keyframe, so it settles back to the row's own background (e.g. the Emergency tint). */
+.queue-item.is-new {
+  animation: queue-arrive 1.2s var(--ease-out);
+}
+
+@keyframes queue-arrive {
+  from { background-color: color-mix(in srgb, var(--tone) 16%, var(--surface)); }
+}
+
+.queue-item-main {
+  min-width: 0;
+}
+
+.queue-item-id {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.queue-item-id .token {
+  flex: 0 0 auto;
+}
+
+/* the name is the item's real button; its ::after stretches over the whole row */
+.queue-open {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-base);
+  font-weight: var(--fw-semibold);
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.queue-open::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.queue-open:focus-visible {
+  outline: none;
+}
+
+.queue-open:focus-visible::after {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+  border-radius: 2px;
+}
+
+.queue-item-id .badge {
+  flex: 0 0 auto;
+}
+
+.queue-item-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin-top: 4px;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+
+.queue-item-meta {
+  align-items: center;
+}
+
+.queue-item-meta .badge {
+  margin-right: 2px;
+}
+
+.queue-meta-txt + .queue-meta-txt::before {
+  content: "";
+  display: inline-block;
+  width: 3px;
+  height: 3px;
+  margin: 0 9px 2px -6px;
+  border-radius: 50%;
+  background: var(--border-strong);
+  vertical-align: middle;
+}
+
+/* waiting rows */
+.queue-item-waiting {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+}
+
+.queue-pos {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--r-sm);
+  background: var(--surface-3);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+}
+
+.queue-item-waiting:first-child .queue-pos {
+  background: var(--waiting-bg);
+  color: var(--waiting);
+}
+
+.queue-item-waiting.is-emergency .queue-pos {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.queue-item-times {
+  display: flex;
+  gap: 18px;
+  margin: 0;
+  text-align: right;
+}
+
+.queue-item-times dt {
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-medium);
+  color: var(--text-3);
+}
+
+.queue-item-times dd {
+  margin: 2px 0 0;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.queue-item-times > div:first-child dd {
+  color: var(--text-2);
+  font-weight: var(--fw-medium);
+}
+
+/* called + consult cards */
+.queue-item-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+}
+
+.queue-item-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+}
+
+.queue-item-line > .icon {
+  color: var(--called);
+}
+
+.queue-item-ago {
+  margin-left: auto;
+  color: var(--text-3);
+}
+
+.queue-action {
+  position: relative;
+  z-index: 1;
+}
+
+.queue-complete .icon {
+  color: var(--success);
+}
+
+.queue-elapsed {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: baseline;
+  gap: 0 10px;
+  padding: 10px 12px;
+  border-radius: var(--r-sm);
+  background: var(--consult-bg);
+}
+
+.queue-elapsed-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  grid-column: 1 / -1;
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-semibold);
+  color: var(--consult);
+}
+
+.queue-elapsed-value {
+  font-size: var(--fs-2xl);
+  font-weight: var(--fw-semibold);
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  color: var(--text);
+}
+
+.queue-elapsed-from {
+  justify-self: end;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+
+/* -------------------------------------------------------------- lookup */
+
+.queue-lookup {
+  display: grid;
+  grid-template-columns: minmax(280px, 400px) minmax(0, 1fr);
+  gap: 24px;
+  align-items: center;
+}
+
+.queue-lookup .card-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.queue-lookup .card-title .icon {
+  color: var(--text-3);
+}
+
+.queue-lookup-form {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.queue-lookup-input {
+  flex: 1;
+}
+
+.queue-lookup-input .input {
+  font-family: var(--mono);
+  font-weight: var(--fw-semibold);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.queue-lookup-input .input::placeholder {
+  font-weight: var(--fw-regular);
+  text-transform: none;
+}
+
+#queue-lookup-error {
+  margin-top: 6px;
+}
+
+.queue-lookup-result {
+  display: flex;
+  align-items: center;
+  min-height: 96px;
+  padding: 16px 18px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--r);
+  background: var(--surface-2);
+  min-width: 0;
+}
+
+.queue-lookup-result:has(.queue-lookup-found) {
+  border-style: solid;
+  border-color: var(--border);
+}
+
+.queue-lookup-placeholder {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+}
+
+.queue-lookup-placeholder .icon {
+  flex: 0 0 auto;
+}
+
+.queue-lookup-miss {
+  width: 100%;
+}
+
+.queue-lookup-found {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px 16px;
+  width: 100%;
+}
+
+.queue-lookup-who {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.queue-lookup-name {
+  min-width: 0;
+}
+
+.queue-lookup-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.queue-lookup-facts {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 32px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border-strong);
+}
+
+.queue-fact {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.queue-fact > span {
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-medium);
+  color: var(--text-3);
+}
+
+.queue-fact b {
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.queue-lookup-actions {
+  display: flex;
+  gap: 6px;
+  align-self: start;
+}
+
+/* ---------------------------------------------------------- responsive */
+
+@media (max-width: 1279px) {
+  .queue-board {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .queue-board > .queue-col:first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+/* below 1280 px the column headers carry the counts; keep the header to identity + action */
+@media (max-width: 1279px) {
+  .queue-head-counts {
+    display: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .queue-lookup {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+}
+
+@media (max-width: 720px) {
+  .queue-board {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .queue-head {
+    gap: 16px;
+    padding: 16px;
+  }
+
+  .queue-head-action {
+    width: 100%;
+    align-items: stretch;
+    min-width: 0;
+  }
+
+  .queue-call {
+    width: 100%;
+  }
+
+  .queue-next {
+    max-width: none;
+    text-align: left;
+  }
+
+  .queue-col {
+    min-height: 0;
+  }
+
+  .queue-col-hint {
+    display: none;
+  }
+
+  .queue-item-waiting {
+    grid-template-columns: 28px minmax(0, 1fr);
+    padding: 12px 14px;
+  }
+
+  .queue-item-waiting .queue-item-times {
+    grid-column: 2;
+    justify-content: flex-start;
+    text-align: left;
+  }
+
+  .queue-lookup-facts {
+    gap: 10px 20px;
+  }
+
+  .queue-lookup-found {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .queue-lookup-actions {
+    order: 3;
+  }
+}
+

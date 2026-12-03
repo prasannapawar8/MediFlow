@@ -1,0 +1,733 @@
+/* appointments view — styles scoped with the .appt- prefix (see README-FRONTEND.md). */
+
+.page-grid.appt-layout {
+  grid-template-columns: minmax(340px, 390px) minmax(0, 1fr);
+}
+
+/* ============================================================ booking form */
+
+.appt-book-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.appt-book-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--r);
+  background: var(--primary-50);
+  color: var(--primary);
+}
+
+.appt-form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.appt-form .form-grid {
+  gap: 14px 14px;
+}
+
+.appt-form .textarea {
+  min-height: 64px;
+  resize: vertical;
+}
+
+.appt-doctor-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  line-height: var(--lh-snug);
+}
+
+.appt-doctor-hint:empty {
+  display: none;
+}
+
+.appt-doctor-hint .icon {
+  flex: 0 0 auto;
+  margin-top: 1px;
+}
+
+.appt-doctor-hint.is-warning {
+  color: var(--warning);
+}
+
+.appt-counter {
+  font-size: var(--fs-2xs);
+  color: var(--text-3);
+}
+
+.appt-counter.is-near {
+  color: var(--warning);
+}
+
+.appt-notice {
+  align-items: flex-start;
+}
+
+.appt-notice-body p {
+  line-height: var(--lh-snug);
+}
+
+.appt-notice-body .mono {
+  font-size: var(--fs-xs);
+  word-break: break-all;
+}
+
+.appt-notice-btn {
+  margin: 6px 0 0 -10px;
+}
+
+/* --------------------------------------------------------------- slots */
+
+.appt-slots {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: -4px;
+}
+
+.appt-slot-label {
+  margin-bottom: 6px;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  color: var(--text-3);
+}
+
+.appt-slot-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.appt-slot {
+  position: relative;
+  height: 32px;
+  padding: 0 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-xs);
+  background: var(--surface);
+  color: var(--text-2);
+  font-family: var(--mono);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--t) var(--ease), border-color var(--t) var(--ease), color var(--t) var(--ease), box-shadow var(--t) var(--ease), transform var(--t-fast) var(--ease);
+}
+
+.appt-slot:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.appt-slot:hover:not(:disabled) {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.appt-slot:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.appt-slot[aria-pressed="true"] {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--text-on-primary);
+  font-weight: var(--fw-semibold);
+  box-shadow: 0 2px 6px -2px color-mix(in srgb, var(--primary) 55%, transparent);
+}
+
+.appt-slot:disabled {
+  border-style: dashed;
+  background: transparent;
+  color: var(--text-3);
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Existing booking at this time: a small amber dot, the slot is still selectable */
+.appt-slot.is-booked::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--warning);
+}
+
+.appt-slot.is-booked[aria-pressed="true"]::after {
+  background: currentColor;
+}
+
+.appt-slot-note {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+
+/* ----------------------------------------------------------------- fee */
+
+.appt-fee {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: var(--r);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  transition: border-color var(--t) var(--ease), background-color var(--t) var(--ease);
+}
+
+.appt-fee.is-empty {
+  border-style: dashed;
+  border-color: var(--border-strong);
+  background: var(--surface-2);
+}
+
+.appt-fee-empty {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+}
+
+.appt-fee-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.appt-fee-label {
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  color: var(--text);
+}
+
+.appt-fee-meta {
+  margin-top: 1px;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.appt-fee-amount {
+  flex: 0 0 auto;
+  font-size: var(--fs-2xl);
+  font-weight: var(--fw-semibold);
+  letter-spacing: -0.03em;
+  color: var(--text);
+}
+
+/* -------------------------------------------------------------- submit */
+
+.appt-submit {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.appt-submit-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 4px;
+  font-size: var(--fs-xs);
+  line-height: var(--lh-snug);
+  color: var(--text-3);
+}
+
+.appt-submit-hint .icon {
+  flex: 0 0 auto;
+  margin-top: 1px;
+}
+
+.appt-submit-hint strong {
+  color: var(--text-2);
+  font-weight: var(--fw-semibold);
+}
+
+/* ================================================================== list */
+
+.appt-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.appt-list-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 16px;
+  flex-wrap: wrap;
+  padding: 18px 20px 14px;
+}
+
+.appt-list-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.appt-list-date {
+  width: 150px;
+}
+
+.appt-list-dept {
+  width: 170px;
+}
+
+.appt-tabs {
+  position: relative;
+  padding: 0 12px;
+  border-bottom: 0;
+  box-shadow: inset 0 -1px 0 var(--border);
+}
+
+.appt-tabs .tab[aria-selected="true"]::after {
+  display: none;
+}
+
+.appt-tab-marker {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 0;
+  height: 2px;
+  opacity: 0;
+  pointer-events: none;
+  transition: transform var(--motion-move) var(--ease-out), width var(--motion-move) var(--ease-out), opacity 150ms linear;
+}
+
+.appt-tab-marker::before {
+  content: "";
+  position: absolute;
+  inset: 0 10px;
+  border-radius: 2px 2px 0 0;
+  background: var(--primary);
+}
+
+.appt-list-body {
+  min-height: 240px;
+}
+
+.appt-list-pad {
+  padding: 20px;
+}
+
+.appt-list-body > .error-card {
+  margin: 20px;
+}
+
+/* rows rising in (stagger) must not flash a vertical scrollbar on the horizontally scrolling wrapper */
+.appt-table-wrap {
+  overflow-y: hidden;
+}
+
+.appt-table {
+  table-layout: fixed;
+  min-width: 620px;
+}
+
+.appt-table th:nth-child(1) { width: 92px; }
+.appt-table th:nth-child(4) { width: 134px; }
+.appt-table th:nth-child(5) { width: 190px; }
+
+.appt-table th,
+.appt-table td {
+  padding-left: 10px;
+  padding-right: 10px;
+}
+
+.appt-c-patient,
+.appt-c-dept {
+  overflow: hidden;
+}
+
+.appt-patient,
+.appt-doctor {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.appt-table th:first-child,
+.appt-table td:first-child {
+  padding-left: 20px;
+}
+
+.appt-table th:last-child,
+.appt-table td:last-child {
+  padding-right: 16px;
+}
+
+.appt-table td {
+  vertical-align: top;
+}
+
+.appt-table td.appt-c-actions {
+  vertical-align: middle;
+}
+
+.appt-c-time {
+  white-space: nowrap;
+}
+
+.appt-time {
+  display: inline-block;
+  padding-top: 1px;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  color: var(--text);
+}
+
+.appt-patient {
+  font-weight: var(--fw-semibold);
+  color: var(--text);
+  line-height: var(--lh-snug);
+}
+
+.appt-sub {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin-top: 3px;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+
+.appt-sub .mono {
+  font-size: var(--fs-xs);
+}
+
+.appt-reason {
+  margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+}
+
+.appt-doctor {
+  margin-top: 5px;
+  color: var(--text-2);
+}
+
+.appt-c-status {
+  white-space: nowrap;
+}
+
+.appt-c-status .badge {
+  display: flex;
+  width: max-content;
+}
+
+/* wrapper so a status change can ring the badge (flashChange) without touching its own colours */
+.appt-badge-wrap {
+  display: flex;
+  width: max-content;
+  border-radius: var(--r-full);
+}
+
+.appt-badge-wrap.motion-updated {
+  border-radius: var(--r-full);
+  animation-name: motion-ring; /* ring around the pill (motion.css) */
+}
+
+.appt-paid {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  padding-left: 2px;
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-semibold);
+  color: var(--text-3);
+}
+
+.appt-paid.is-paid {
+  color: var(--success);
+}
+
+.appt-paid.is-due {
+  color: var(--warning);
+}
+
+.appt-act-label {
+  display: none;
+}
+
+.appt-actions {
+  display: inline-grid;
+  grid-template-columns: 88px 32px 32px;
+  align-items: center;
+  justify-items: center;
+  gap: 4px;
+  vertical-align: middle;
+}
+
+.table td.appt-c-actions .appt-actions .btn {
+  margin: 0;
+}
+
+.appt-actions .appt-act-pay {
+  width: 100%;
+  padding: 0 8px;
+}
+
+.appt-no-act {
+  color: var(--text-3);
+}
+
+/* Finished rows recede a little */
+.appt-row.is-cancelled .appt-patient,
+.appt-row.is-cancelled .appt-time {
+  color: var(--text-3);
+}
+
+.appt-row.is-cancelled .appt-time {
+  text-decoration: line-through;
+}
+
+/* Row just booked: one quiet tint that settles back (left edges are reserved for status) */
+.appt-row.is-new {
+  animation: appt-flash 1.6s var(--ease-out);
+}
+
+@keyframes appt-flash {
+  0%,
+  30% {
+    background: var(--primary-50);
+  }
+}
+
+.appt-list-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: auto;
+  padding: 12px 20px;
+  border-top: 1px solid var(--border);
+  background: var(--surface-2);
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+
+.appt-foot-money {
+  display: inline-flex;
+  gap: 16px;
+}
+
+.appt-foot-money strong {
+  margin-left: 4px;
+  color: var(--text);
+  font-weight: var(--fw-semibold);
+}
+
+/* ============================================================ responsive */
+
+/* Side by side needs ~700 px for the schedule; below that, stack form above the list */
+@media (max-width: 1359px) {
+  .page-grid.appt-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .appt-slot-grid {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 1359px) and (min-width: 900px) {
+  /* Wide single column: patient + visit details in a calmer two-column form */
+  .appt-form .form-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .appt-form .form-grid > .field:not(.span-2),
+  .appt-form .form-grid > [data-field="department"],
+  .appt-form .form-grid > [data-field="doctor_id"] {
+    grid-column: span 2;
+  }
+}
+
+@media (max-width: 899px) {
+  .appt-slot-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* Table → stacked cards */
+@media (max-width: 767px) {
+  .appt-list-controls {
+    width: 100%;
+  }
+
+  .appt-list-date,
+  .appt-list-dept {
+    flex: 1 1 140px;
+    width: auto;
+  }
+
+  .appt-table,
+  .appt-table tbody {
+    display: block;
+    min-width: 0;
+  }
+
+  .appt-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .appt-table tbody {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px;
+  }
+
+  .appt-table tr.appt-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "time   patient status"
+      ".      dept    dept"
+      "act    act     act";
+    gap: 6px 12px;
+    padding: 14px;
+    border: 1px solid var(--border);
+    border-radius: var(--r);
+    background: var(--surface);
+  }
+
+  .appt-table tbody tr:hover {
+    background: var(--surface);
+  }
+
+  .appt-table tbody tr td {
+    padding: 0;
+    border: 0;
+  }
+
+  .appt-c-time { grid-area: time; width: auto; padding-top: 1px !important; }
+  .appt-c-patient { grid-area: patient; min-width: 0; }
+  .appt-c-status { grid-area: status; }
+  .appt-c-dept { grid-area: dept; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .appt-c-dept .appt-doctor { margin-top: 0; }
+
+  .appt-c-status {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+  }
+
+  .appt-table td:first-child { padding-left: 0; }
+  .appt-table td:last-child { padding-right: 0; }
+
+  .appt-c-actions {
+    grid-area: act;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    width: auto;
+    margin-top: 6px;
+    padding-top: 10px !important;
+    border-top: 1px dashed var(--border) !important;
+    text-align: left !important;
+  }
+
+  .appt-c-actions.is-empty {
+    display: none;
+  }
+
+  .appt-c-actions .appt-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    width: 100%;
+  }
+
+  .appt-c-actions .appt-act-slot {
+    display: none;
+  }
+
+  .appt-c-actions .btn {
+    flex: 1 1 auto;
+    margin: 0 !important;
+  }
+
+  .appt-actions .appt-act-pay {
+    width: auto;
+    padding: 0 10px;
+  }
+
+  .appt-c-actions .btn-icon {
+    width: auto;
+    padding: 0 10px;
+  }
+
+  .appt-act-label {
+    display: inline;
+  }
+
+  .appt-reason {
+    max-width: none;
+  }
+
+  .appt-row.is-new {
+    animation-name: appt-flash-card;
+  }
+
+  @keyframes appt-flash-card {
+    0%,
+    35% {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px var(--primary-ring);
+    }
+    100% {
+      border-color: var(--border);
+      box-shadow: none;
+    }
+  }
+
+  .appt-list-foot {
+    padding: 12px 16px;
+  }
+}
+
+@media (max-width: 479px) {
+  .appt-list-head {
+    padding: 16px 14px 12px;
+  }
+
+  .appt-tabs {
+    padding: 0 6px;
+  }
+
+  .appt-form .form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .appt-fee-amount {
+    font-size: var(--fs-xl);
+  }
+}
