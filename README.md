@@ -93,6 +93,14 @@ Demo accounts (local `-Demo` / `--demo`, or `MEDIFLOW_DEMO_MODE=true`):
 | `reception` | `Reception@123` | reception |
 | `doctor` | `Doctor@123` | doctor (Cardiology) |
 
+What the demo contains, generated fresh each time so "today" is always today:
+
+- **A week of OPD history**: about 120 visits a day across 7 departments. Each one is run through the real services: registration, payment, call, consultation and completion. Arrivals follow morning and evening peaks, doctors start at 09:15 and break for lunch, and emergencies are seen first.
+- **A live queue right now**: about 20 patients waiting, some being called or in consultation, and the oldest waiting about 40 minutes. One cardiologist is off duty, so Cardiology has the longest wait. If you seed outside OPD hours, the queue still looks live.
+- **About 60 appointments** from 6 days ago to 6 days ahead (completed, cancelled, confirmed and scheduled), plus counter payments by cash, UPI and card with sequential receipts.
+- **11 doctors and 11 staff accounts**, including 2 sign-up requests waiting for approval and 1 disabled account. The activity log is attributed to real staff names.
+- The ML model's estimate is stored with each visit, so **AI Prediction → live accuracy** has hundreds of real comparisons.
+
 <details><summary>Manual commands</summary>
 
 ```sh

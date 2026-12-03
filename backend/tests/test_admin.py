@@ -133,7 +133,9 @@ def test_demo_mode(settings: Settings) -> None:
         assert len(c.get("/api/patients").json()) > 0
         users = c.post("/api/auth/login", json={"username": "admin", "password": "Admin@123"})
         assert users.status_code == 200
-        assert len(c.get("/api/users").json()) == 3
+        users = c.get("/api/users").json()
+        assert len(users) == 11  # 3 demo logins + 8 demo staff
+        assert {u["status"] for u in users} == {"active", "pending", "disabled"}
 
 
 def test_seed_cli_creates_demo_accounts(settings: Settings,
@@ -145,8 +147,9 @@ def test_seed_cli_creates_demo_accounts(settings: Settings,
         rows = conn.execute("SELECT username, role, department FROM users ORDER BY id").fetchall()
     finally:
         conn.close()
-    assert rows == [("admin", "admin", None), ("reception", "reception", None),
-                    ("doctor", "doctor", "Cardiology")]
+    assert rows[:3] == [("admin", "admin", None), ("reception", "reception", None),
+                        ("doctor", "doctor", "Cardiology")]
+    assert len(rows) == 11
 
 
 def test_admin_routes_are_admin_only(reception_client: TestClient,

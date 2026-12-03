@@ -49,7 +49,8 @@ mediflow/
 │   │   ├── db/
 │   │   │   ├── connection.py     sqlite connection helper (row factory, WAL, FK on)
 │   │   │   ├── schema.py         CREATE TABLE + additive migrations
-│   │   │   └── seed.py           9 default doctors; optional demo data (python -m app.db.seed --demo)
+│   │   │   ├── seed.py           9 default doctors; optional demo data (python -m app.db.seed --demo)
+│   │   │   └── demo.py           demo generator: a simulated OPD week + live queue through the services
 │   │   ├── schemas/              pydantic request/response models, one module per resource
 │   │   ├── services/             patient, queue, doctor, appointment, stats, activity, prediction,
 │   │   │                         auth, user, settings, admin (backup)
