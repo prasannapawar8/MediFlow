@@ -13,7 +13,10 @@ import { html, formatTime, formatDate, formatMinutes, inr, relativeTime, parseIS
 import { icon } from './icons.js';
 import { toast } from './toast.js';
 import { trapFocus } from './modal.js';
-import { statusBadge, priorityBadge, deptChip, tokenTag, skeleton, emptyState, errorState } from './ui.js';
+import { statusBadge, priorityBadge, deptChip, tokenTag, skeleton, emptyState, errorState, badge } from './ui.js';
+import { collectPayment, methodLabel } from '../core/payment.js';
+import { getDepartments } from '../core/store.js';
+import { can } from '../core/session.js';
 
 let active = null;
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -166,6 +169,7 @@ function patientBody(p) {
     <div class="patient-drawer">
       <div class="patient-drawer-badges">
         ${statusBadge(p.status)} ${priorityBadge(p.priority)} ${deptChip(p.department)}
+        ${!p.payment_id ? badge('Fee due', 'called', 'wallet') : ''}
       </div>
 
       ${waiting
@@ -202,12 +206,20 @@ function patientBody(p) {
 
       <section class="drawer-section">
         <h3 class="drawer-section-title">Payment</h3>
-        ${p.payment_id || p.amount_paid
+        ${p.payment_id
           ? html`<dl class="kv">
               ${detailRow('indian-rupee', 'Amount paid', html`<span class="num">${inr(p.amount_paid)}</span>`)}
-              ${detailRow('credit-card', 'Payment ID', html`<span class="mono text-2">${p.payment_id || '—'}</span>`)}
+              ${detailRow('file-text', 'Receipt no', html`<span class="mono">${p.payment_id}</span>`)}
+              ${detailRow('wallet', 'Method', html`${methodLabel(p.payment_method, { short: false }) || '—'}`)}
+              ${p.payment_ref ? detailRow('hash', p.payment_method === 'online' ? 'Razorpay id' : 'Reference', html`<span class="mono text-2">${p.payment_ref}</span>`) : ''}
+              ${p.paid_at ? detailRow('clock', 'Paid at', `${formatTime(p.paid_at)}, ${formatDate(p.paid_at)}`) : ''}
             </dl>`
-          : html`<p class="drawer-muted">${icon('alert-circle', { size: 15 })} No payment recorded for this visit.</p>`}
+          : html`<div class="drawer-unpaid">
+              <p class="drawer-muted">${icon('alert-circle', { size: 15 })} Fee not paid yet (registered with “Pay later”).</p>
+              ${can('patients.pay') && p.status !== 'Completed'
+                ? html`<button type="button" class="btn btn-soft btn-sm" data-patient-action="pay">${icon('wallet', { size: 15 })}<span>Collect payment</span></button>`
+                : ''}
+            </div>`}
       </section>
     </div>`;
 }
@@ -273,6 +285,10 @@ export function openPatientDrawer(token) {
     drawer.el.querySelectorAll('[data-patient-action]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const kind = btn.dataset.patientAction;
+        if (kind === 'pay') {
+          collectFor(p, btn);
+          return;
+        }
         btn.setAttribute('aria-busy', 'true');
         btn.disabled = true;
         try {
@@ -288,6 +304,43 @@ export function openPatientDrawer(token) {
         }
       });
     });
+  }
+
+  /** Collect the fee of a "pay later" patient → POST /patients/{token}/confirm-payment. */
+  async function collectFor(p, btn) {
+    let fee = null;
+    try {
+      fee = (await getDepartments()).find((d) => d.name === p.department)?.consultation_fee ?? null;
+    } catch {
+      /* the sheet still works without the informational amount */
+    }
+    if (!drawer.isOpen()) return;
+    const payment = await collectPayment({
+      purpose: 'registration',
+      amount: fee,
+      name: p.name,
+      mobile: p.mobile,
+      context: { department: p.department, label: `Consultation fee, ${p.department} (${p.token})` },
+    });
+    if (!payment || !drawer.isOpen()) return;
+    btn.setAttribute('aria-busy', 'true');
+    btn.disabled = true;
+    try {
+      const saved = await api.patients.confirmPayment(p.token, payment);
+      toast.success(`${inr(saved.amount_paid)} by ${methodLabel(saved.payment_method)}. Receipt ${saved.payment_id}.`, { title: `${p.token} paid` });
+      emit('data:changed', { source: 'drawer' });
+    } catch (err) {
+      if (err.status === 409) {
+        toast.warning(`${p.token}’s fee was already recorded, so nothing was added. Don’t collect it twice.`, { title: 'Already paid' });
+        emit('data:changed', { source: 'drawer' });
+      } else {
+        toast.error(`${err.message}. Nothing was recorded; press Collect payment to try again.`, { title: "Payment not recorded" });
+        btn.removeAttribute('aria-busy');
+        btn.disabled = false;
+        return;
+      }
+    }
+    if (drawer.isOpen()) await load();
   }
 
   load();

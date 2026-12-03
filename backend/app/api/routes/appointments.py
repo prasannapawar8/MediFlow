@@ -4,9 +4,9 @@ import datetime as dt
 
 from fastapi import APIRouter
 
-from app.api.deps import DbConn
+from app.api.deps import DbConn, Razorpay
 from app.schemas.appointment import Appointment, AppointmentCreate, AppointmentStatusUpdate
-from app.schemas.common import PaymentConfirm
+from app.schemas.common import Payment
 from app.services import appointment_service
 
 router = APIRouter(prefix="/appointments", tags=["appointments"])
@@ -33,5 +33,7 @@ def update_status(appointment_id: int, body: AppointmentStatusUpdate, conn: DbCo
 
 
 @router.post("/{appointment_id}/confirm-payment", response_model=Appointment)
-def confirm_payment(appointment_id: int, body: PaymentConfirm, conn: DbConn) -> dict:
-    return appointment_service.confirm_payment(conn, appointment_id, body)
+def confirm_payment(
+    appointment_id: int, body: Payment, conn: DbConn, razorpay: Razorpay
+) -> dict:
+    return appointment_service.confirm_payment(conn, appointment_id, body, razorpay)

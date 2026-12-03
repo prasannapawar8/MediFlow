@@ -1,0 +1,5 @@
+# Development: runtime deps + tests + report figures (ml/evaluate.py).
+-r requirements.txt
+pytest>=8.0
+httpx>=0.27
+matplotlib>=3.8

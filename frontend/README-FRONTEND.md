@@ -6,7 +6,8 @@ Specs: `docs/UI_SPEC.md` (design + screens), `docs/API_CONTRACT.md` (endpoints).
 ## Run it
 
 - **Through the backend (normal):** `cd backend && python -m uvicorn app.main:app --port 8000` → http://127.0.0.1:8000/
-- **Frontend only:** `cd frontend && python -m http.server 5500` → http://127.0.0.1:5500/ (the API is then expected at `http://127.0.0.1:8000/api`)
+- **Frontend only:** `cd frontend && python -m http.server 5500` → http://127.0.0.1:5500/ (the API is then expected at `http://127.0.0.1:8000/api`; ports 5500/5501/5173/4173/3000 count as "static dev server", any other port means "served by the backend" → same-origin `/api`)
+- **Signing in:** a fresh database opens **#/setup** (hospital name + first admin). With `MEDIFLOW_DEMO_MODE=true` the login page shows demo-account chips (`admin / Admin@123`, `reception / Reception@123`, `doctor / Doctor@123`).
 - **Different API:** `localStorage.setItem('mediflow_api', 'http://host:8000/api')`, then reload. Remove the key to go back.
 - Debug from the console: `mediflow.api.stats()`, `mediflow.openPatientDrawer('T009')`.
 
@@ -20,13 +21,18 @@ css/layout.css          shell, responsive drawer, display mode, print       — 
 css/components.css      every shared component class                        — foundation
 css/views.css           shared view scaffolding (.view-header, .page-grid …)
 css/views/<view>.css    ONE FILE PER SCREEN — add your CSS only in your own file
-js/config.js            API_BASE, RAZORPAY_KEY, POLL intervals, REQUEST_TIMEOUT_MS, HOSPITAL_NAME
-js/main.js              boot, routes, theme, clock, health polling, token lookup, error boundary
-js/core/api.js          api.* endpoint wrappers + ApiError
+js/config.js            API_BASE, POLL intervals, REQUEST_TIMEOUT_MS, HOSPITAL_NAME (fallback)
+js/boot-theme.js        classic script in <head>: theme before first paint (CSP: no inline scripts)
+js/main.js              boot (config + /auth/me), route guard, routes, theme, account menu, role-aware nav,
+                        Staff badge, clock, health polling, token lookup, error boundary
+js/core/api.js          api.* endpoint wrappers + ApiError; transport (cookies, CSRF header, 401 → expired)
+js/core/session.js      current user + config, can(action) / canView(route) (ONE permission map), hospitalName()
 js/core/router.js       hash router (navigate, setQuery, …)
 js/core/poller.js       createPoller
 js/core/store.js        getDepartments cache + on/emit event bus + getHealth
-js/core/payment.js      collectPayment (Razorpay or demo modal)
+js/core/payment.js      collectPayment: payment sheet (cash / UPI + QR / card / Razorpay) → Payment object
+js/vendor/              third-party code served from our origin (qrcode-generator, MIT)
+css/payment.css         payment sheet styles (.pay-*)
 js/core/departments.js  DEPARTMENTS, deptMeta(name), deptStyle(name)
 js/core/utils.js        html``, raw, escapeHtml, format helpers, $, $$
 js/components/icons.js  icon(name, opts)
@@ -34,7 +40,12 @@ js/components/toast.js  toast.success|error|warning|info
 js/components/modal.js  openModal, confirmDialog
 js/components/drawer.js openPatientDrawer, openDrawer
 js/components/ui.js     badges, chips, stat cards, empty/error states, skeletons, form bits
+js/components/account.js account menu, signOut(), change-password form + modal, roleBadge, userAvatar
+js/components/auth-fields.js passwordField (show/hide, caps lock, strength meter, rules), inline errors, busy
 js/views/<id>.js        one file per screen. Replace your placeholder file completely.
+js/views/auth/shell.js  full-screen auth layout (brand panel + form card), safeNext()
+css/fonts.css           @font-face for the self-hosted fonts in assets/fonts (OFL licences alongside)
+css/session.css         auth mode of the shell, account menu, nav badge, password fields, no-access card
 ```
 
 ## The view contract
@@ -115,18 +126,83 @@ catch (err) { toast.error(err.message); }   // err.status: 404 / 409 / 400 / 422
 | `api.patients.register(body)` | POST /patients/register |
 | `api.patients.list({ department, status, limit })` | GET /patients |
 | `api.patients.get(token)` | GET /patients/{token} |
-| `api.patients.confirmPayment(token, { payment_id, amount })` | POST …/confirm-payment |
+| `api.patients.confirmPayment(token, payment)` | POST …/confirm-payment (body = Payment object; 409 already paid) |
 | `api.patients.start(token)` / `.complete(token)` | POST …/start, …/complete |
 | `api.queue.get(dept)` / `api.queue.callNext(dept)` | GET /queue/{dept}, POST …/call-next |
 | `api.display()` | GET /display |
 | `api.doctors.list(dept?)` / `.create(body)` / `.setAvailability(id, bool)` | /doctors |
-| `api.appointments.create(body)` / `.list({ department, date, status })` / `.setStatus(id, status)` / `.confirmPayment(id, body)` | /appointments |
-| `api.predict(body)` / `api.modelInfo()` | POST /predict-waiting-time, GET /model/info |
+| `api.appointments.create(body)` / `.list({ department, date, status })` / `.setStatus(id, status)` / `.confirmPayment(id, payment)` | /appointments |
+| `api.payments.order({ purpose, department \| appointment_id })` | POST /payments/order (Razorpay order; 503 when not configured) |
+| `api.predict(body)` / `api.modelInfo()` | POST /predict-waiting-time, GET /model/info (`live` = real-world accuracy card on #/predict; optional `real_samples` when retrained with hospital data) |
+| `api.config()` | GET /config (public; prefer `getConfig()` / `hospitalName()` from the session) |
+| `api.setup.status()` / `api.setup.run(body)` | GET /setup/status, POST /setup |
+| `api.auth.login(u, p)` / `.signup(body)` / `.logout()` / `.me()` / `.changePassword(cur, next)` | /auth/* |
+| `api.users.list({ status })` / `.create(body)` / `.update(id, changes)` | /users (admin) |
+| `api.admin.backupUrl()` / `api.admin.saveSettings({ hospital_name, allow_signup })` | GET /admin/backup (plain `<a download>`), PUT /admin/settings |
 | `request(method, path, { body, params })` | low-level escape hatch |
 
 `ApiError.message` is always ready to show to users. 422 arrays become `"mobile: invalid mobile number; age: …"`.
 A network failure gives `"Cannot reach the MediFlow server"`, a timeout (12 s) gives a "took too long" message.
 Empty / null query params are dropped automatically.
+
+**Transport.** Every request sends `credentials: 'include'` (the session is an HttpOnly cookie) and
+`X-Requested-With: MediFlow` (the server's CSRF guard: unsafe requests without it get 403). A 429 carries
+`err.retryAfter` (seconds, from `Retry-After`). A **401 from any call except** `/auth/me`, `/auth/login`,
+`/auth/signup`, `/auth/logout` and `/setup` runs the global session-expired handler (main.js): the user is
+cleared, one "Session expired" toast shows, and the app goes to `#/login?next=<where you were>`. Views don't
+need to handle 401 themselves (just don't show an error card for `err.status === 401`).
+
+## Session and permissions (`core/session.js`)
+
+```js
+import { getUser, getConfig, can, canView, hospitalName, homePath, onSession } from '../core/session.js';
+if (can('doctors.create')) …            // hide / disable actions the role can't use
+hospitalName()                          // from GET /config (setup / admin settings), falls back to config.js
+const off = onSession(({ user, config, reason }) => …);   // sign-in, sign-out, expiry, settings change
+```
+
+- **One permission map** (`PERMISSIONS`) mirrors the contract table: `patients.register`, `patients.pay`,
+  `queue.advance`, `doctors.create`, `doctors.availability`, `appointments.create`, `appointments.pay`,
+  `appointments.status`, `payments.order`, `predict`, `users.manage`, `admin.backup`, `admin.settings`.
+  Never test `user.role` directly in a view: add or reuse an action. The server enforces the same table;
+  the UI only avoids offering what would fail.
+- **Routes:** `canView(id)` hides nav items and replaces screens a role can't use with a polite
+  "You don't have access" card (`register` needs `patients.register`, `staff` needs `users.manage`).
+- **Today:** doctors don't see Register / Book / Collect payment / Add doctor, and their availability switches
+  are read-only; reception can't add doctors or open Staff & settings. Doctors land on
+  `#/queue?department=<their department>` (`homePath()`).
+- **Boot** (main.js): `refreshSession()` loads `/config` and `/auth/me` in parallel, then the router starts with a
+  **guard**: `needs_setup` → `#/setup`; signed out on a non-public route → `#/login?next=…`; `must_change_password`
+  → `#/change-password` before anything else. Public routes: `login`, `signup`, `setup`, `display`.
+  A non-secret `localStorage.mediflow_session_hint` skips the `/auth/me` call on browsers that never signed in.
+
+## Auth screens (`views/login|signup|setup|change-password.js`)
+
+Full screen (`body.is-auth` hides sidebar + topbar), built with `authLayout()` from `views/auth/shell.js`: a
+fixed-dark brand panel (logo, hospital name, three value lines, a sample "now serving" board that advances
+a token every few seconds, static under reduced motion) and the form card; below 900 px the panel becomes a
+slim header band. Styles: `css/views/auth.css` (`.auth-`), shared password bits in `css/session.css` (`.pw-`).
+
+- Native `<form novalidate>` + our inline errors (`setFieldErrors`): Enter submits, the first bad field gets
+  focus, errors are linked with `aria-describedby`. Server messages are shown as-is in a notice.
+- Autocomplete: `username`, `current-password`, `new-password` (the change-password form carries a hidden
+  `username` field for password managers).
+- Login: show/hide password, caps-lock warning, 429 lockout shows the unlock time and disables the button,
+  403 pending/disabled explained, "Create staff account" only when `allow_signup`, demo chips in `demo_mode`.
+- Change password: forced full-screen variant (`#/change-password`) and the normal modal
+  (`openChangePasswordModal()` from the account menu); both use `changePasswordFields()` + `submitChangePassword()`.
+
+## CSP rules (the server sends a strict Content-Security-Policy)
+
+`script-src 'self'` and `font-src 'self'`, so:
+
+1. **No inline `<script>` blocks and no inline event handlers** (`onclick=`, `onload=` …, `javascript:` URLs).
+   Bind events with `addEventListener` (delegation from the view root is the usual pattern). Inline `style=""`
+   attributes are allowed (`style-src 'unsafe-inline'`).
+2. **No CDN fonts, scripts or styles.** Fonts are self-hosted (`assets/fonts`, `css/fonts.css`, latin subset,
+   `font-display: swap`); the app also works on a hospital LAN with no internet. Razorpay Checkout is the only
+   allowed external script.
+3. Anything that must run before first paint goes in a classic file like `js/boot-theme.js`.
 
 ## Polling (`core/poller.js`)
 
@@ -148,18 +224,69 @@ const depts = await getDepartments();      // cached 30 s; getDepartments(true) 
 const off = on('data:changed', reload);     // returns an unsubscribe fn: call it in cleanup
 emit('data:changed', { source: 'queue' });  // after EVERY successful write action
 ```
-Events: `data:changed`, `health` (`{ online, modelLoaded, data, error }`), `theme:changed` (`'light' | 'dark'`), `route:changed`.
+Events: `data:changed`, `health` (`{ online, modelLoaded, data, error }`), `theme:changed` (`'light' | 'dark'`), `route:changed`,
+`session:changed` (use `onSession()`), `users:changed` (`{ pending? }`, Staff badge), `theme:toggle` (`{ origin }`, screens without the topbar).
 
-## Payment (`core/payment.js`)
+## Payments (`core/payment.js`)
+
+The front desk records money it **actually received**. Nothing is simulated: there is no demo mode.
+The server decides every amount and issues the receipt number (`RCPT-YYYYMMDD-NNNN`, stored as
+`payment_id`); the client only says *how* the patient paid.
 
 ```js
-const pay = await collectPayment({ amount: dept.consultation_fee, purpose: `Consultation, ${dept.name}`, name, mobile });
-if (!pay) return;   // cancelled: leave the form as it is
-await api.patients.register({ ...form, payment_id: pay.payment_id, amount_paid: pay.amount });
+import { collectPayment } from '../core/payment.js';
+
+const payment = await collectPayment({
+  purpose: 'registration',                 // 'registration' | 'appointment'
+  amount: dept.consultation_fee,           // shown large, informational only
+  name, mobile,                            // shown on the sheet, prefilled in Razorpay
+  context: { department: dept.name },      // appointment: { appointment_id, department }; optional label
+});
+if (!payment) return;                      // sheet closed: keep the form as it is
+await api.patients.register({ ...form, payment });        // or payment: null = pay later
+await api.appointments.confirmPayment(id, payment);       // 409 → "Already paid"
 ```
-It resolves `{ payment_id, amount, mode: 'razorpay' | 'demo', method }` or `null`. With the placeholder key in
-`config.js` a demo modal appears (UPI / Card / Cash tiles, 900 ms processing, success tick, `DEMO_<ts>_<rand4>`).
-`isDemoMode()` tells you which mode is active, if you want to show a "Demo payments" hint.
+
+It resolves a contract **Payment object** or `null`:
+
+| method | object | sheet |
+|---|---|---|
+| Cash | `{ method: 'cash' }` | "Collect ₹600 in cash, then mark it as paid" |
+| UPI | `{ method: 'upi', reference? }` | UPI QR + UPI ID when `config.payments.upi_id` is set; optional UTR |
+| Card | `{ method: 'card', reference? }` | optional last 4 digits / slip no. |
+| Online | `{ method: 'online', razorpay_order_id, razorpay_payment_id, razorpay_signature }` | only when `config.payments.online` |
+
+- **Config** comes from `GET /api/config → payments` (`counter_methods`, `upi_id`, `upi_payee`, `online`,
+  `razorpay_key_id`), read through `core/session.js` (`getConfig()`), with a one-off fetch as fallback
+  (`loadAppConfig()` / `getPaymentConfig()`).
+- **UPI QR** encodes `upi://pay?pa=<upi_id>&pn=<payee>&am=<amount>&cu=INR&tn=<purpose - patient>`, generated
+  locally by `js/vendor/qrcode-generator.js` (Kazuhiko Arase, MIT, vendored unmodified with its license
+  header) and drawn as an inline SVG, always black on white (both themes). `upiUri()` and `qrSvg()` are exported.
+- **"Mark as paid"** is the confirmation: staff press it only after the money is in hand / visible on the
+  hospital's UPI phone or card slip. A reference is optional, ≤ 64 chars.
+- **Online (Razorpay)**: `POST /payments/order` (`purpose: 'registration'` + department, or `'appointment'` +
+  `appointment_id`), then `checkout.js` is loaded lazily from `checkout.razorpay.com` (allowed by the CSP)
+  and opened with `order_id` + `key_id`. The sheet hides itself while Checkout is open. Dismiss / failure /
+  503 / Checkout not loading show a notice in the sheet and nothing is recorded. The server verifies the
+  signature; a rejected payment (400 "Payment could not be verified") is never reused. A **new** appointment
+  has no id yet, so Online is disabled there ("After booking"): book, then Collect from the schedule.
+- **Retries**: if the save fails after money was taken (validation error, network), the view keeps the
+  Payment object and reuses it on the next attempt so the patient is not asked twice (register:
+  "Register (fee received)"; appointments form: "Book with ₹X received"; schedule row: "received, not saved").
+- `methodLabel(method)` gives "Cash" / "UPI" / "Card" / "Online" for rows, drawer and slip.
+
+Where payments appear:
+
+- **Register**: "Collect ₹X & Register" or **Pay later** (`payment: null`, toast warns the fee is due). The
+  token slip is also the receipt: receipt no, amount, method, reference, paid time, plus the estimated wait
+  printed at registration (`estimate_at_registration_min`). An unpaid slip prints "Fee due ₹X"; if the fee is
+  then collected in the drawer the slip on screen switches to the receipt. Print CSS (register.css) fits an
+  80 mm thermal roll (≈72 mm printable, pure black, no fills) and gives A5/A4 a larger slip with a cut line.
+- **Patient drawer**: receipt no, method, reference / Razorpay id, paid time; unpaid visits get a "Fee due"
+  badge and **Collect payment** (`can('patients.pay')`) → `POST /patients/{token}/confirm-payment`.
+- **Appointments**: "Collect fee & Book" or "Book, pay later"; Scheduled rows have **Collect** →
+  confirm-payment; paid rows show amount + method and the receipt no (hover: paid time, reference).
+  409 → "Already paid" warning and a refresh.
 
 ## Toast, modal, drawer
 
@@ -232,7 +359,7 @@ Formatting (`core/utils.js`): `formatTime(iso)` "10:15 AM" (also takes "HH:MM"),
 ## Rules
 
 1. **Add your view's CSS only in `css/views/<view>.css`**, prefixed with your view prefix
-   (`.dash-` `.reg-` `.queue-` `.appt-` `.predict-` `.doc-` `.depts-` `.board-`). Don't edit the foundation files.
+   (`.dash-` `.reg-` `.queue-` `.appt-` `.predict-` `.doc-` `.depts-` `.board-` `.staff-` `.auth-`). Don't edit the foundation files.
    If you need a new shared component, ask.
 2. Use tokens (`var(--surface-2)`, `var(--text-3)`, `var(--r-lg)`), never raw hex, and check dark mode with the topbar toggle.
    Department colour comes from `var(--dept)` (`deptStyle(name)`), tinted with `color-mix(in srgb, var(--dept) 12%, transparent)`.

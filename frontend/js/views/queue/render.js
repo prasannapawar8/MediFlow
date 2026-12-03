@@ -3,6 +3,7 @@
  * Time-varying text (waited-for, elapsed) is rendered once here and then kept current by the
  * view's 1-second ticker through the data-since / data-format attributes.
  */
+import { can } from '../../core/session.js';
 import { html, formatTime, formatMinutes, parseISO } from '../../core/utils.js';
 import { deptStyle } from '../../core/departments.js';
 import { icon } from '../../components/icons.js';
@@ -188,7 +189,7 @@ export const COLUMNS = [
         icon: 'users',
         title: 'No one waiting',
         text: `New ${dept} registrations appear here.`,
-        action: { label: 'Register patient', href: `#/register?department=${encodeURIComponent(dept)}`, icon: 'user-plus', variant: 'secondary' },
+        action: can('patients.register') ? { label: 'Register patient', href: `#/register?department=${encodeURIComponent(dept)}`, icon: 'user-plus', variant: 'secondary' } : null,
         compact: true,
       }),
   },

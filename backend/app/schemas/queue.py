@@ -30,4 +30,5 @@ class DisplayDepartment(BaseModel):
 
 class DisplayBoard(BaseModel):
     server_time: str
+    hospital_name: str
     departments: list[DisplayDepartment]

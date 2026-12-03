@@ -6,6 +6,7 @@
  * Later polls patch the numbers in place: changed values tween and flash, bars glide, and
  * nothing re-enters. Only a change in the department list rebuilds the page.
  */
+import { can } from '../core/session.js';
 import { html, inr, formatMinutes, plural } from '../core/utils.js';
 import { getDepartments, on } from '../core/store.js';
 import { createPoller } from '../core/poller.js';
@@ -167,8 +168,8 @@ function deptCard(d) {
       </dl>
 
       <footer class="depts-card-actions">
-        <a class="btn btn-sm btn-primary" href="#/register?department=${q}">${icon('user-plus', { size: 15 })}<span>Register</span></a>
-        <a class="btn btn-sm btn-secondary" href="#/appointments?department=${q}">${icon('calendar-plus', { size: 15 })}<span>Book</span></a>
+        ${can('patients.register') ? html`<a class="btn btn-sm btn-primary" href="#/register?department=${q}">${icon('user-plus', { size: 15 })}<span>Register</span></a>` : ''}
+        ${can('appointments.create') ? html`<a class="btn btn-sm btn-secondary" href="#/appointments?department=${q}">${icon('calendar-plus', { size: 15 })}<span>Book</span></a>` : ''}
         <a class="btn btn-sm btn-ghost depts-queue-link" href="#/queue?department=${q}">${icon('list-ordered', { size: 15 })}<span>View queue</span></a>
       </footer>
     </article>`;

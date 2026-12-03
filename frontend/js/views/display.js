@@ -17,7 +17,8 @@ import { html, formatMinutes, $ } from '../core/utils.js';
 import { api } from '../core/api.js';
 import { createPoller } from '../core/poller.js';
 import { deptMeta, deptStyle } from '../core/departments.js';
-import { HOSPITAL_NAME, POLL } from '../config.js';
+import { POLL } from '../config.js';
+import { hospitalName } from '../core/session.js';
 import { icon } from '../components/icons.js';
 import { errorState } from '../components/ui.js';
 import { animateNumber, flashChange, stagger } from '../core/motion.js';
@@ -66,7 +67,7 @@ function shell(voiceOn) {
       <div class="board-brand">
         ${brandMark}
         <div class="board-brand-text">
-          <h1 class="board-title">${HOSPITAL_NAME}</h1>
+          <h1 class="board-title" data-hospital>${hospitalName()}</h1>
           <p class="board-caption">Outpatient queue</p>
         </div>
       </div>
@@ -373,6 +374,9 @@ export default {
           }),
         );
         prevCalled = called;
+        // Public board: the hospital name comes with the (signed-out friendly) /api/display payload.
+        const titleEl = el.querySelector('[data-hospital]');
+        if (data.hospital_name && titleEl && titleEl.textContent !== data.hospital_name) titleEl.textContent = data.hospital_name;
         fresh.forEach((f) => flashUntil.set(f.key, now + FLASH_MS));
         render(data);
         hasData = true;

@@ -10,6 +10,8 @@ in training (the saved CSV + settings from model_meta.json) and writes PNGs to m
                               11:00 - no flattening above 10
     residuals.png             residual (actual - predicted) vs predicted
 
+After ``train_model.py --db`` the test set is the held-out real visits (data/hospital_visits.csv).
+
 Usage:  python ml/evaluate.py
 """
 
@@ -27,7 +29,7 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 from dataset import CSV_PATH, FEATURES, expected_wait, generate_dataset, max_queue  # noqa: E402
-from train_model import META_PATH, ML_DIR, MODEL_PATH, split  # noqa: E402
+from train_model import META_PATH, ML_DIR, MODEL_PATH, REAL_CSV_PATH, split, split_with_real  # noqa: E402
 
 REPORTS_DIR = ML_DIR / "reports"
 DPI = 160
@@ -145,10 +147,18 @@ def main() -> None:
     seed = params.get("seed", 42)
 
     # train_model.py always writes the CSV it trained on; fall back to regenerating it.
+    real_samples = meta.get("real_samples", 0)
+    n_synthetic = meta["n_samples"] - real_samples
     df = pd.read_csv(CSV_PATH) if CSV_PATH.exists() else None
-    if df is None or len(df) != meta["n_samples"]:
-        df = generate_dataset(n_samples=meta["n_samples"], seed=seed)
-    _, X_test, _, y_test = split(df, params.get("test_fraction", 0.25), seed)
+    if df is None or len(df) != n_synthetic:
+        df = generate_dataset(n_samples=n_synthetic, seed=seed)
+    test_fraction = params.get("test_fraction", 0.25)
+    if real_samples:  # trained with --db: the test set is the held-out real visits
+        if not REAL_CSV_PATH.exists():
+            raise SystemExit(f"{REAL_CSV_PATH} missing - re-run train_model.py --db first.")
+        _, X_test, _, y_test = split_with_real(df, pd.read_csv(REAL_CSV_PATH), test_fraction, seed)
+    else:
+        _, X_test, _, y_test = split(df, test_fraction, seed)
     y_true = y_test.to_numpy()
     y_pred = model.predict(X_test)
 

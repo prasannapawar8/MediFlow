@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import sqlite3
 from collections.abc import Callable, Iterator
+from functools import cache
 from pathlib import Path
 from typing import Any
 
@@ -14,9 +15,13 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sklearn.ensemble import RandomForestRegressor
 
+from app.api.security import CSRF_HEADER, CSRF_VALUE
 from app.core.config import Settings
-from app.core.constants import MODEL_FEATURES
+from app.core.constants import MODEL_FEATURES, Role, UserStatus
+from app.core.security import SESSION_COOKIE, hash_password
+from app.db.connection import connect
 from app.main import create_app
+from app.services import auth_service
 
 TINY_RANGES = {
     "queue_size": (0, 40),
@@ -76,9 +81,87 @@ def app(settings: Settings) -> FastAPI:
     return create_app(settings)
 
 
+# ---- authentication helpers -------------------------------------------------------------------
+
+TEST_PASSWORD = "Passw0rd-test"
+TEST_USERS = {  # role → (username, full name, department)
+    Role.ADMIN: ("admin", "Test Admin", None),
+    Role.RECEPTION: ("reception", "Asha Patil", None),
+    Role.DOCTOR: ("doctor", "Dr. Test Doctor", "Cardiology"),
+}
+
+
+@cache
+def _test_password_hash() -> str:
+    return hash_password(TEST_PASSWORD)  # scrypt once per test session, not per user
+
+
+def add_user(
+    db_path: Path,
+    username: str,
+    role: str,
+    full_name: str | None = None,
+    department: str | None = None,
+    status: str = UserStatus.ACTIVE,
+    must_change_password: bool = False,
+) -> int:
+    """Insert a user with password ``TEST_PASSWORD`` (or return the existing id)."""
+    conn = connect(db_path)
+    try:
+        row = conn.execute("SELECT id FROM users WHERE username = ?", (username,)).fetchone()
+        if row is not None:
+            return row["id"]
+        return conn.execute(
+            "INSERT INTO users (username, full_name, password_hash, role, department, status, "
+            "must_change_password, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, '2026-12-03T09:00:00')",
+            (username, full_name or username.title(), _test_password_hash(), role, department,
+             status, int(must_change_password)),
+        ).lastrowid
+    finally:
+        conn.close()
+
+
+def sign_in(client: TestClient, db_path: Path, role: str = Role.ADMIN) -> int:
+    """Sign ``client`` in as the standard test user of ``role`` and send the CSRF header."""
+    username, full_name, department = TEST_USERS[role]
+    user_id = add_user(db_path, username, role, full_name, department)
+    conn = connect(db_path)
+    try:
+        token = auth_service.create_session(conn, user_id, hours=12)
+    finally:
+        conn.close()
+    client.cookies.set(SESSION_COOKIE, token)
+    client.headers[CSRF_HEADER] = CSRF_VALUE
+    return user_id
+
+
 @pytest.fixture
-def client(app: FastAPI) -> Iterator[TestClient]:
+def client(app: FastAPI, settings: Settings) -> Iterator[TestClient]:
+    """Signed in as an admin, sending ``X-Requested-With: MediFlow`` by default."""
     with TestClient(app) as test_client:
+        sign_in(test_client, settings.db_path, Role.ADMIN)
+        yield test_client
+
+
+@pytest.fixture
+def anon_client(app: FastAPI) -> Iterator[TestClient]:
+    """Not signed in (but sends the CSRF header, so 401/403 come from auth, not CSRF)."""
+    with TestClient(app, headers={CSRF_HEADER: CSRF_VALUE}) as test_client:
+        yield test_client
+
+
+@pytest.fixture
+def reception_client(app: FastAPI, settings: Settings) -> Iterator[TestClient]:
+    with TestClient(app) as test_client:
+        sign_in(test_client, settings.db_path, Role.RECEPTION)
+        yield test_client
+
+
+@pytest.fixture
+def doctor_client(app: FastAPI, settings: Settings) -> Iterator[TestClient]:
+    """Signed in as a Cardiology doctor."""
+    with TestClient(app) as test_client:
+        sign_in(test_client, settings.db_path, Role.DOCTOR)
         yield test_client
 
 
@@ -89,6 +172,7 @@ def no_model_client(settings: Settings, tmp_path: Path) -> Iterator[TestClient]:
         "model_meta_path": tmp_path / "missing.json",
     })
     with TestClient(create_app(missing)) as test_client:
+        sign_in(test_client, missing.db_path, Role.ADMIN)
         yield test_client
 
 
@@ -110,8 +194,7 @@ def patient_payload(**overrides: Any) -> dict[str, Any]:
         "place": "Pune",
         "department": "Cardiology",
         "priority": "Normal",
-        "payment_id": "DEMO_1733200000_ab12",
-        "amount_paid": 600,
+        "payment": {"method": "cash"},
     }
     payload.update(overrides)
     return payload

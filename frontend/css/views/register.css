@@ -664,10 +664,10 @@
 
 .reg-ticket-facts {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px 20px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px 16px;
   margin: 0;
-  padding: 20px 26px 22px;
+  padding: 20px 24px 20px;
 }
 
 .reg-ticket-facts > div {
@@ -698,6 +698,82 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* receipt block: receipt no, amount, method, paid time — or the fee still due */
+.reg-ticket-divider-2 {
+  margin: 0 22px;
+  border-top-width: 1px;
+}
+
+.reg-receipt {
+  padding: 16px 24px 18px;
+}
+
+.reg-receipt-title {
+  margin-bottom: 8px;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+.reg-receipt-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+}
+
+.reg-receipt-rows > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: var(--fs-sm);
+}
+
+.reg-receipt-rows dt {
+  flex: none;
+  color: var(--text-3);
+}
+
+.reg-receipt-rows dd {
+  min-width: 0;
+  margin: 0;
+  text-align: right;
+  font-weight: var(--fw-semibold);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.reg-receipt-amount {
+  font-size: var(--fs-md);
+}
+
+.reg-receipt-ref {
+  font-weight: var(--fw-regular);
+  color: var(--text-2);
+}
+
+.reg-receipt-due {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+
+.reg-receipt-due .num {
+  flex: none;
+  font-size: var(--fs-xl);
+  font-weight: var(--fw-bold);
+  color: var(--warning);
+}
+
+.reg-receipt.is-due .reg-receipt-title {
+  color: var(--warning);
 }
 
 .reg-ticket-foot {
@@ -807,11 +883,18 @@
 
   .reg-foot-actions {
     width: 100%;
+    flex-wrap: wrap;
   }
 
+  /* primary action on its own row, Clear + Pay later share the row below */
   .reg-submit {
-    flex: 1;
+    flex: 1 1 100%;
+    order: -1;
     min-width: 0;
+  }
+
+  .reg-later {
+    flex: 1;
   }
 
   .reg-priority {
@@ -831,7 +914,12 @@
   }
 
   .reg-ticket-facts {
-    padding: 18px 20px 20px;
+    gap: 14px 10px;
+    padding: 18px 18px 18px;
+  }
+
+  .reg-receipt {
+    padding: 14px 18px 16px;
   }
 
   .reg-result-actions .spacer {
@@ -845,17 +933,33 @@
 
 /* ------------------------------------------------------------ print */
 
+/*
+ * The slip prints on an 80 mm thermal roll (≈72 mm printable) or on A5/A4 paper.
+ * Pure black on white, no fills (thermal heads can't print grey reliably), and sized
+ * by the page: narrow pages get the compact layout, wider sheets a larger centred slip.
+ */
 @media print {
+  @page {
+    margin: 4mm;
+  }
+
   .reg-result,
   .reg-ticket-wrap {
     filter: none !important;
     animation: none !important;
   }
 
-  .reg-ticket {
+  .reg-ticket.print-slip {
+    left: 0;
+    right: 0;
+    width: auto;
+    max-width: 72mm;
+    margin: 0 auto;
+    border: 0 !important;
+    border-radius: 0;
+    font-size: 10.5pt;
     -webkit-mask: none !important;
     mask: none !important;
-    padding-bottom: 4mm;
     /* the hover tilt is an inline transform: the slip always prints flat */
     transform: none !important;
     transition: none !important;
@@ -882,18 +986,125 @@
     border: 1px solid black;
   }
 
-  .reg-ticket-token {
-    font-size: 48px;
+  .reg-ticket-top {
+    padding: 0 0 2mm;
+    justify-content: center;
+    text-align: center;
   }
 
+  .reg-ticket-hospital {
+    font-size: 12pt;
+  }
+
+  .reg-ticket-kind,
+  .reg-ticket-label,
+  .reg-ticket-meta,
+  .reg-ticket-note,
+  .reg-ticket-facts dt,
+  .reg-receipt-rows dt,
+  .reg-receipt-title,
   .reg-ticket-foot {
-    border-top: 1px dashed black;
+    font-size: 8.5pt;
+  }
+
+  .reg-ticket-main {
+    padding: 2mm 0 3mm;
+  }
+
+  .reg-ticket-token {
+    font-size: 40pt;
+  }
+
+  .reg-ticket-name {
+    margin-top: 2mm;
+    font-size: 12pt;
+  }
+
+  .reg-ticket-dept {
+    margin-top: 1.5mm;
+  }
+
+  .reg-ticket-dept .chip {
+    padding: 0;
+    border: 0;
+    font-size: 10pt;
+    font-weight: 700;
+  }
+
+  .reg-ticket-dept .chip .icon,
+  .reg-ticket-dept .chip-dot {
+    display: none;
+  }
+
+  .ticket-divider {
+    margin: 0 !important;
+    border-top: 1px dashed black !important;
+  }
+
+  .reg-ticket-facts {
+    gap: 2mm 2mm;
+    padding: 3mm 0;
+  }
+
+  .reg-ticket-facts dd.num {
+    font-size: 11pt;
   }
 
   .reg-ticket-note {
     white-space: normal;
     overflow: visible;
     overflow-wrap: anywhere;
+  }
+
+  .reg-receipt {
+    padding: 3mm 0;
+    break-inside: avoid;
+  }
+
+  .reg-receipt-rows {
+    gap: 1mm;
+  }
+
+  .reg-receipt-rows > div {
+    font-size: 9.5pt;
+  }
+
+  .reg-receipt-amount,
+  .reg-receipt-due .num {
+    font-size: 12pt;
+  }
+
+  .reg-ticket-foot {
+    padding: 2mm 0 0;
+    border-top: 1px dashed black;
+  }
+}
+
+/* A5 / A4 sheets: a bigger slip with a cut line, centred at the top of the page. */
+@media print and (min-width: 110mm) {
+  .reg-ticket.print-slip {
+    max-width: 118mm;
+    padding: 6mm 8mm !important;
+    border: 1px dashed black !important;
+    font-size: 12pt;
+  }
+
+  .reg-ticket-token {
+    font-size: 56pt;
+  }
+
+  .reg-ticket-hospital,
+  .reg-ticket-name {
+    font-size: 14pt;
+  }
+
+  .reg-ticket-facts dd.num,
+  .reg-receipt-amount {
+    font-size: 13pt;
+  }
+
+  .reg-receipt-rows > div {
+    font-size: 11pt;
   }
 }
 

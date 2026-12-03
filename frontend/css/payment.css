@@ -1,0 +1,412 @@
+/* ==========================================================================
+   Payment sheet (js/core/payment.js): record money received at the desk —
+   cash / UPI (with a scannable UPI QR) / card, or verified online (Razorpay).
+   ========================================================================== */
+
+.pay-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* ---------------------------------------------------------------- summary */
+
+.pay-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.pay-head-text {
+  min-width: 0;
+}
+
+.pay-purpose {
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  color: var(--text);
+}
+
+.pay-payer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: 6px;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+
+.pay-payer .icon {
+  flex: none;
+}
+
+.pay-amount-box {
+  flex: none;
+  text-align: right;
+}
+
+.pay-amount {
+  font-family: var(--mono);
+  font-size: var(--fs-4xl);
+  font-weight: var(--fw-bold);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  color: var(--text);
+}
+
+.pay-amount-note {
+  margin-top: 6px;
+  font-size: var(--fs-2xs);
+  color: var(--text-3);
+}
+
+/* ---------------------------------------------------------------- methods */
+
+.pay-methods {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.pay-legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  color: var(--text-2);
+}
+
+.pay-method-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr));
+  gap: 8px;
+}
+
+.pay-method {
+  position: relative;
+  cursor: pointer;
+}
+
+.pay-method input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.pay-method-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  height: 100%;
+  padding: 11px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r);
+  background: var(--surface);
+  transition: border-color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease);
+}
+
+.pay-method:hover .pay-method-tile {
+  border-color: var(--text-3);
+}
+
+.pay-method-icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin-bottom: 7px;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  color: var(--text-2);
+  transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+
+.pay-method-label {
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-bold);
+  color: var(--text);
+}
+
+.pay-method-hint {
+  font-size: var(--fs-2xs);
+  line-height: var(--lh-snug);
+  color: var(--text-3);
+}
+
+.pay-method input:checked + .pay-method-tile {
+  border-color: var(--primary);
+  background: var(--primary-50);
+  box-shadow: 0 0 0 1px var(--primary);
+}
+
+.pay-method input:checked + .pay-method-tile .pay-method-icon {
+  background: var(--primary);
+  color: var(--text-on-primary);
+}
+
+.pay-method input:focus-visible + .pay-method-tile {
+  box-shadow: 0 0 0 1px var(--primary), var(--shadow-focus);
+}
+
+.pay-method.is-disabled {
+  cursor: not-allowed;
+}
+
+.pay-method input:disabled {
+  cursor: not-allowed;
+}
+
+.pay-method input:disabled + .pay-method-tile {
+  opacity: 0.55;
+  border-style: dashed;
+}
+
+.pay-method.is-disabled:hover .pay-method-tile {
+  border-color: var(--border-strong);
+}
+
+/* ----------------------------------------------------------------- panels */
+
+.pay-panels:empty {
+  display: none;
+}
+
+.pay-panel[hidden],
+.pay-ref[hidden] {
+  display: none;
+}
+
+.pay-panel {
+  animation: pay-panel-in 180ms var(--ease-out);
+}
+
+@keyframes pay-panel-in {
+  from { opacity: 0; transform: translateY(3px); }
+}
+
+.pay-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--r);
+  background: var(--surface-2);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-snug);
+  color: var(--text-2);
+}
+
+.pay-step .icon {
+  flex: none;
+  margin-top: 1px;
+  color: var(--text-3);
+}
+
+.pay-step strong {
+  color: var(--text);
+}
+
+.pay-online-status:not(:empty) {
+  margin-top: 10px;
+}
+
+/* -------------------------------------------------------------------- UPI */
+
+.pay-upi {
+  display: grid;
+  grid-template-columns: 184px minmax(0, 1fr);
+  gap: 18px;
+  align-items: center;
+}
+
+.pay-qr {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Always black on white, in both themes: phone cameras need the contrast. */
+.pay-qr-code {
+  width: 184px;
+  aspect-ratio: 1;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  background: #fff;
+}
+
+.pay-qr-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.pay-qr-fallback {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  padding: 12px;
+  font-size: var(--fs-xs);
+  color: #333;
+  text-align: center;
+}
+
+.pay-qr-id {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  max-width: 100%;
+  text-align: center;
+}
+
+.pay-qr-id-label {
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-medium);
+  color: var(--text-3);
+}
+
+.pay-qr-id .mono {
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  color: var(--text);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.pay-upi-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: pay-step;
+}
+
+.pay-upi-steps li {
+  position: relative;
+  padding-left: 30px;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-snug);
+  color: var(--text-2);
+  counter-increment: pay-step;
+}
+
+.pay-upi-steps li::before {
+  content: counter(pay-step);
+  position: absolute;
+  left: 0;
+  top: -1px;
+  display: grid;
+  place-items: center;
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  font-family: var(--mono);
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-bold);
+  color: var(--text-2);
+}
+
+.pay-upi-steps strong {
+  color: var(--text);
+}
+
+/* -------------------------------------------------------------- reference */
+
+.pay-ref .label .optional {
+  font-weight: var(--fw-regular);
+  color: var(--text-3);
+}
+
+/* Razorpay Checkout takes over the screen; the sheet waits underneath, out of sight. */
+.modal-overlay.is-handoff {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ------------------------------------------------------------- responsive */
+
+@media (max-width: 559px) {
+  .pay-head {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .pay-amount-box {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    text-align: left;
+  }
+
+  .pay-amount {
+    order: 2;
+    font-size: var(--fs-3xl);
+  }
+
+  .pay-amount-note {
+    margin-top: 0;
+  }
+
+  .pay-method-grid {
+    grid-template-columns: repeat(var(--cols-sm, 2), minmax(0, 1fr));
+  }
+
+  .pay-method-tile {
+    align-items: center;
+    padding: 10px 6px;
+    text-align: center;
+  }
+
+  .pay-method-icon {
+    margin-bottom: 4px;
+  }
+
+  .pay-method-hint {
+    display: none;
+  }
+
+  /* a disabled option keeps its reason visible ("After booking") */
+  .pay-method.is-disabled .pay-method-hint {
+    display: block;
+  }
+
+  .pay-upi {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+  }
+
+  .pay-upi-steps {
+    justify-self: stretch;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pay-panel {
+    animation: none;
+  }
+}
+
+/* Patient drawer: unpaid ("Pay later") visit with a Collect payment action */
+.drawer-unpaid {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}

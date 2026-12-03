@@ -23,7 +23,7 @@ def appointment_payload(**overrides: Any) -> dict[str, Any]:
     payload = {
         "patient_name": "Kunal Patil", "mobile": "98220-12345", "department": "Cardiology",
         "doctor_id": 3, "date": TOMORROW.isoformat(), "time": "11:30", "reason": "Follow-up",
-        "payment_id": None, "amount_paid": None,
+        "payment": None,
     }
     payload.update(overrides)
     return payload
@@ -45,13 +45,16 @@ def test_valid_appointment(client: TestClient) -> None:
     assert body["status"] == "Scheduled"
     assert body["fee"] == 1200
     assert body["payment_id"] is None
+    assert body["payment_method"] is None
     assert client.get("/api/activity").json()[0]["type"] == "appointment_booked"
 
 
 def test_appointment_with_payment_is_confirmed(client: TestClient) -> None:
-    body = book(client, payment_id="pay_123", amount_paid=1200, date=TODAY.isoformat())
+    body = book(client, payment={"method": "card", "amount": 10}, date=TODAY.isoformat())
     assert body["status"] == "Confirmed"
-    assert body["amount_paid"] == 1200
+    assert body["amount_paid"] == 1200  # server-decided appointment fee
+    assert body["payment_method"] == "card"
+    assert body["payment_id"].startswith("RCPT-")
     stats = client.get("/api/stats").json()
     assert stats["appointments_today"] == 1
     assert stats["revenue_today"] == 1200
@@ -149,20 +152,36 @@ def test_status_change_unknown_id_404(client: TestClient) -> None:
     assert response.status_code == 404
 
 
+def test_online_payment_at_booking_400(client: TestClient) -> None:
+    online = {"method": "online", "razorpay_order_id": "order_1",
+              "razorpay_payment_id": "pay_1", "razorpay_signature": "ab"}
+    response = client.post("/api/appointments", json=appointment_payload(payment=online))
+    assert response.status_code == 400
+    assert "pay online" in response.json()["detail"]
+
+
 def test_confirm_appointment_payment(client: TestClient) -> None:
     appointment = book(client)
     response = client.post(
         f"/api/appointments/{appointment['id']}/confirm-payment",
-        json={"payment_id": "pay_abc", "amount": 1200},
+        json={"method": "upi", "reference": "UTR 1"},
     )
     assert response.status_code == 200
     body = response.json()
     assert body["status"] == "Confirmed"
-    assert body["payment_id"] == "pay_abc"
+    assert body["payment_id"].startswith("RCPT-")
     assert body["amount_paid"] == 1200
+    assert body["payment_method"] == "upi"
+    assert body["payment_ref"] == "UTR 1"
+    assert body["paid_at"] is not None
     assert client.get("/api/activity").json()[0]["type"] == "payment_confirmed"
+    again = client.post(
+        f"/api/appointments/{appointment['id']}/confirm-payment", json={"method": "cash"}
+    )
+    assert again.status_code == 409
+    assert again.json()["detail"] == "Already paid"
     assert client.post(
-        "/api/appointments/99/confirm-payment", json={"payment_id": "p", "amount": 1}
+        "/api/appointments/99/confirm-payment", json={"method": "cash"}
     ).status_code == 404
 
 

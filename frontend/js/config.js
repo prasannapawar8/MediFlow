@@ -2,13 +2,17 @@
  * MediFlow runtime configuration.
  *
  * API base resolution (first match wins):
- *   1. window.MEDIFLOW_API             (set in a <script> before main.js, e.g. for demos)
+ *   1. window.MEDIFLOW_API             (set by a same-origin classic script before main.js; no inline scripts: CSP)
  *   2. localStorage.mediflow_api       (localStorage.setItem('mediflow_api', 'http://host:8000/api'))
- *   3. Page served by FastAPI itself   (port 8000, or default port 80/443 behind the API) → same origin
- *   4. Anything else (static server on another port, file://) → http://127.0.0.1:8000/api
+ *   3. Page opened from a static dev server (ports 5500, 5501, 5173, 4173, 3000) or file://
+ *                                      → http://127.0.0.1:8000/api
+ *   4. Anything else: the page is served by the MediFlow backend itself (any host/port, e.g. a
+ *      hospital server on :8080 or behind a reverse proxy) → same origin `/api`
  */
 
 const DEFAULT_REMOTE_API = 'http://127.0.0.1:8000/api';
+/** Ports used by frontend-only static servers during development. */
+const STATIC_DEV_PORTS = new Set(['5500', '5501', '5173', '4173', '3000']);
 
 function readOverride() {
   try {
@@ -26,16 +30,12 @@ export function resolveApiBase() {
   if (override) return override.trim().replace(/\/+$/, '');
 
   const { protocol, port, origin } = window.location;
-  if (protocol === 'file:') return DEFAULT_REMOTE_API;
-  // FastAPI serves the frontend on :8000 (or on the default port when deployed behind it).
-  if (port === '8000' || port === '') return `${origin}/api`;
-  return DEFAULT_REMOTE_API;
+  if (protocol === 'file:' || STATIC_DEV_PORTS.has(port)) return DEFAULT_REMOTE_API;
+  // The backend serves the frontend (any port): same origin keeps the session cookie first-party.
+  return `${origin}/api`;
 }
 
 export const API_BASE = resolveApiBase();
-
-/** Razorpay public key. A placeholder key switches payments to the demo modal. */
-export const RAZORPAY_KEY = 'rzp_test_REPLACE_ME';
 
 /** Polling intervals in milliseconds. */
 export const POLL = Object.freeze({
@@ -48,12 +48,14 @@ export const POLL = Object.freeze({
 /** Network timeout for every API request. */
 export const REQUEST_TIMEOUT_MS = 12000;
 
-/** Name shown on the display board, payment sheet and printed slip. */
+/**
+ * Fallback hospital name only. The real name comes from GET /api/config (set during first-run
+ * setup or in Staff & settings): use `hospitalName()` from core/session.js.
+ */
 export const HOSPITAL_NAME = 'MediFlow Hospital';
 
 export const config = Object.freeze({
   API_BASE,
-  RAZORPAY_KEY,
   POLL,
   REQUEST_TIMEOUT_MS,
   HOSPITAL_NAME,

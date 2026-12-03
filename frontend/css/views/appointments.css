@@ -467,6 +467,16 @@
   color: var(--warning);
 }
 
+/* receipt number under the paid line (RCPT-YYYYMMDD-NNNN) */
+.appt-receipt {
+  display: block;
+  margin-top: 2px;
+  padding-left: 2px;
+  font-size: var(--fs-2xs);
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
 .appt-act-label {
   display: none;
 }
@@ -730,4 +740,13 @@
   .appt-fee-amount {
     font-size: var(--fs-xl);
   }
+}
+
+/* Doctors can view and update appointments but not book or take payments (core/session.js). */
+.appt-layout.is-readonly {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.appt-layout.is-readonly .appt-book {
+  display: none;
 }

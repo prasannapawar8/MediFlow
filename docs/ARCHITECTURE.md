@@ -41,7 +41,9 @@ mediflow/
 │   ├── app/
 │   │   ├── main.py               app factory, CORS, routers, static frontend, lifespan
 │   │   ├── core/
-│   │   │   ├── config.py         env-driven settings (DB path, model path, CORS origins)
+│   │   │   ├── config.py         env-driven settings (MEDIFLOW_*; "auto" values derived from ENV)
+│   │   │   ├── permissions.py    the one permission table: public routes + roles per route
+│   │   │   ├── security.py       scrypt password hashing, session tokens, login throttle
 │   │   │   ├── constants.py      departments, fees, statuses (single source of truth)
 │   │   │   └── errors.py         domain exceptions (NotFound, InvalidTransition, BadRequest)
 │   │   ├── db/
@@ -49,8 +51,12 @@ mediflow/
 │   │   │   ├── schema.py         CREATE TABLE + additive migrations
 │   │   │   └── seed.py           9 default doctors; optional demo data (python -m app.db.seed --demo)
 │   │   ├── schemas/              pydantic request/response models, one module per resource
-│   │   ├── services/             patient, queue, doctor, appointment, stats, activity, prediction
-│   │   └── api/routes/           system, patients, queue, doctors, appointments, prediction
+│   │   ├── services/             patient, queue, doctor, appointment, stats, activity, prediction,
+│   │   │                         auth, user, settings, admin (backup)
+│   │   ├── api/security.py       authorize dependency (CSRF, session, role check), cookies
+│   │   ├── api/middleware.py     security headers
+│   │   └── api/routes/           system, patients, queue, doctors, appointments, prediction,
+│   │                             auth (setup/login/signup), users, admin
 │   └── tests/                    pytest + FastAPI TestClient against a temp database
 ├── ml/
 │   ├── dataset.py                synthetic dataset generator (queueing-based, wide range)
@@ -89,7 +95,41 @@ mediflow/
   the service falls back to `p × avg_service_time / doctors` and reports `source: "heuristic"`.
 * **Activity log**: every write action appends a row (audit trail shown on the dashboard).
 
-## 4. Improvements over v2.1 (report §7.2 limitations addressed)
+## 4. Security & authentication (v4.0)
+
+* **Accounts** (`users`): username (stored lower-case, unique index), scrypt hash
+  (`scrypt$n$r$p$salt$key`, n=2¹⁴ r=8 p=1, 16-byte salt, `hmac.compare_digest`), role
+  `admin | reception | doctor`, status `active | pending | disabled`, `must_change_password`.
+  First admin comes from `POST /api/setup`, or from `MEDIFLOW_ADMIN_PASSWORD` at startup;
+  `MEDIFLOW_DEMO_MODE` seeds demo data + demo accounts on an empty database.
+* **Sessions** (`sessions`): `secrets.token_urlsafe(32)` in the HttpOnly, SameSite=Lax cookie
+  `mediflow_session` (`Secure` when `cookie_secure`); only its SHA-256 is stored, with an expiry of
+  `session_hours`. Every request re-reads the user, so logout, disabling, password reset and
+  password change (other sessions) take effect immediately.
+* **One authorization mechanism.** `main.py` includes every API router with the same async
+  dependency `app.api.security.authorize`. It (1) rejects unsafe methods without
+  `X-Requested-With: MediFlow` (CSRF; the custom header forces a CORS preflight), (2) looks up
+  `(method, route template)` in `app/core/permissions.py` — public routes pass, (3) resolves the
+  session (401) and (4) checks the role (403). Routes contain no role checks; a route missing from
+  the table is denied, and `tests/test_security.py` fails until it is listed.
+* **Audit actor.** `authorize` stores the user's full name in a ContextVar; `activity_service.log`
+  writes it to `activity_log.actor`. Async dependencies run in the request task and sync endpoints
+  run in the threadpool with a copy of that context, so no service signature carries the user.
+* **Login throttle**: 5 failed logins per (username, client IP) in 15 minutes → 429 with
+  `Retry-After`. In memory (single process; a restart clears it). Behind a reverse proxy run
+  uvicorn with `--proxy-headers --forwarded-allow-ips=<proxy>` so the client IP is real.
+* **Headers**: `SecurityHeadersMiddleware` adds nosniff, `X-Frame-Options: DENY`, Referrer- and
+  Permissions-Policy on every response, HSTS when `cookie_secure`, and the CSP on HTML responses
+  (except the Swagger page `/api/docs`, which needs CDN assets and is off in production).
+  CORS uses an explicit origin list with credentials (empty in production, never `null`).
+* **Admin**: `/api/users` (approve sign-ups, roles, disable, password reset; an admin cannot demote
+  or disable themselves and the last active admin is kept), `/api/admin/settings` (hospital name,
+  sign-up switch in `app_settings`), `/api/admin/backup` (SQLite backup API → temp file → streamed
+  → deleted).
+* **Logging**: the `mediflow` logger (level `MEDIFLOW_LOG_LEVEL`) records sign-ins, setup,
+  lockouts and bootstrap events — never passwords or tokens.
+
+## 5. Improvements over v2.1 (report §7.2 limitations addressed)
 
 | v2.1 limitation                                   | v3.0                                                      |
 |---------------------------------------------------|-----------------------------------------------------------|
@@ -102,4 +142,5 @@ mediflow/
 | Manual / script tests                             | pytest suite with an isolated temp database                |
 | —                                                 | Public queue display board (`#/display`) for a waiting-room TV |
 
-Still out of scope (stated honestly): login/roles, real payment verification, real hospital data.
+Still out of scope (stated honestly): real hospital data, multi-process deployments (sessions
+are in SQLite, but the login throttle is per process).

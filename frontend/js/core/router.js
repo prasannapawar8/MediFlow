@@ -2,7 +2,8 @@
  * Hash router.
  *
  * URL shape: #/<id>[/<param>...][?query]     e.g.  #/register?department=Cardiology
- * `#/` and an empty hash redirect to the default route (#/dashboard).
+ * `#/` and an empty hash redirect to the default route (#/dashboard, or a function's result).
+ * An optional guard can redirect before a route renders (auth, setup, forced password change).
  *
  * View contract (js/views/<id>.js):
  *   export default {
@@ -24,8 +25,8 @@
 
 const routes = new Map();
 let outletEl = null;
-let defaultRoute = 'dashboard';
-let hooks = { onChange: null, renderError: null, notFound: null, setHeader: null };
+let defaultRoute = 'dashboard'; // string, or () => path (e.g. a doctor's own queue)
+let hooks = { onChange: null, renderError: null, notFound: null, setHeader: null, guard: null };
 let current = null; // { id, cleanup, seq }
 let seq = 0;
 
@@ -48,6 +49,11 @@ export function parseHash(hash = window.location.hash) {
     query: new URLSearchParams(queryPart),
     path: pathPart,
   };
+}
+
+function defaultPath() {
+  const d = typeof defaultRoute === 'function' ? defaultRoute() : defaultRoute;
+  return normalizePath(d || 'dashboard');
 }
 
 function normalizePath(path) {
@@ -85,7 +91,7 @@ export function setQuery(params = {}) {
     else query.set(k, v);
   });
   const qs = query.toString();
-  window.history.replaceState(null, '', `#${path || `/${defaultRoute}`}${qs ? `?${qs}` : ''}`);
+  window.history.replaceState(null, '', `${path ? `#${path}` : defaultPath().split('?')[0]}${qs ? `?${qs}` : ''}`);
 }
 
 export function getCurrentRoute() {
@@ -104,12 +110,24 @@ function runCleanup() {
   current = null;
 }
 
+let redirects = 0;
+
 async function render() {
   const { id, params, query } = parseHash();
   if (!id) {
-    window.history.replaceState(null, '', `#/${defaultRoute}`);
+    window.history.replaceState(null, '', defaultPath());
     return render();
   }
+
+  // Guard (main.js): sign-in, first-run setup, forced password change. Returns a path to
+  // redirect to, or nothing to continue. The counter stops a misconfigured guard from looping.
+  const redirect = hooks.guard?.({ id, params, query, hash: window.location.hash });
+  if (redirect && redirects < 5) {
+    redirects += 1;
+    window.history.replaceState(null, '', normalizePath(redirect));
+    return render();
+  }
+  redirects = 0;
 
   const mySeq = ++seq;
   runCleanup();
@@ -196,7 +214,8 @@ function makeCtx(route, params, query, isActive) {
  *           onChange?: (info) => void,                  // after each navigation (nav state)
  *           setHeader?: ({ title, subtitle }) => void,  // topbar text
  *           renderError?: (el, err, info) => void,      // error boundary renderer
- *           notFound?: { title, subtitle, mount(el, ctx) } }} opts
+ *           notFound?: { title, subtitle, mount(el, ctx) },
+ *           guard?: ({ id, params, query, hash }) => string | null }} opts   // redirect path or null
  */
 export function startRouter(opts) {
   outletEl = opts.outlet;
@@ -206,6 +225,7 @@ export function startRouter(opts) {
     renderError: opts.renderError || null,
     notFound: opts.notFound || null,
     setHeader: opts.setHeader || null,
+    guard: opts.guard || null,
   };
   window.addEventListener('hashchange', () => render());
   render();

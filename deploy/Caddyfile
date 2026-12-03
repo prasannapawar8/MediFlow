@@ -1,0 +1,34 @@
+# Caddy reverse proxy for MediFlow — automatic HTTPS for {$DOMAIN} (Let's Encrypt / ZeroSSL).
+# Used by deploy/docker-compose.prod.yml. DOMAIN comes from .env.
+#
+# MediFlow itself sends the security headers (CSP, X-Frame-Options, HSTS when cookies are
+# Secure, ...), so they are not repeated here.
+
+{$DOMAIN} {
+	encode zstd gzip
+
+	# Patient forms are small JSON; refuse oversized bodies early.
+	request_body {
+		max_size 1MB
+	}
+
+	# Caddy adds X-Forwarded-For / X-Forwarded-Proto; uvicorn runs with --proxy-headers.
+	reverse_proxy app:8000 {
+		health_uri /api/health
+		health_interval 30s
+	}
+
+	header {
+		-Server
+	}
+
+	log {
+		output stdout
+		format console
+	}
+}
+
+# Redirect www. to the bare domain (only if you created a www DNS record):
+# www.{$DOMAIN} {
+# 	redir https://{$DOMAIN}{uri} permanent
+# }

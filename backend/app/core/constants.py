@@ -66,9 +66,40 @@ class AppointmentStatus:
     ALL: Final = (SCHEDULED, CONFIRMED, COMPLETED, CANCELLED)
 
 
+class PaymentMethod:
+    CASH: Final = "cash"
+    UPI: Final = "upi"
+    CARD: Final = "card"
+    ONLINE: Final = "online"  # Razorpay, verified server-side
+    COUNTER: Final = (CASH, UPI, CARD)
+    ALL: Final = (*COUNTER, ONLINE)
+
+
 GENDERS: Final = ("Male", "Female", "Other")
 
 # Model input order — must match ml/train_model.py.
 MODEL_FEATURES: Final = ("queue_size", "avg_service_time", "hour_of_day", "doctors_available")
 
-APP_VERSION: Final = "3.0.0"
+class Role:
+    ADMIN: Final = "admin"
+    RECEPTION: Final = "reception"
+    DOCTOR: Final = "doctor"
+    ALL: Final = (ADMIN, RECEPTION, DOCTOR)
+    SELF_SIGNUP: Final = (RECEPTION, DOCTOR)  # never admin
+
+
+class UserStatus:
+    ACTIVE: Final = "active"
+    PENDING: Final = "pending"  # self-signup awaiting admin approval
+    DISABLED: Final = "disabled"
+    ALL: Final = (ACTIVE, PENDING, DISABLED)
+
+
+# username, password, full name, role, department — created by DEMO_MODE and `seed --demo`.
+DEMO_ACCOUNTS: Final[tuple[tuple[str, str, str, str, str | None], ...]] = (
+    ("admin", "Admin@123", "Demo Administrator", Role.ADMIN, None),
+    ("reception", "Reception@123", "Demo Receptionist", Role.RECEPTION, None),
+    ("doctor", "Doctor@123", "Dr. Demo Cardiologist", Role.DOCTOR, "Cardiology"),
+)
+
+APP_VERSION: Final = "4.0.0"

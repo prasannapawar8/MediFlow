@@ -15,6 +15,7 @@ import { toast } from '../components/toast.js';
 import { openModal } from '../components/modal.js';
 import { avatar, deptChip, emptyState, errorState } from '../components/ui.js';
 import { stagger } from '../core/motion.js';
+import { can } from '../core/session.js';
 
 const SOURCE = 'doctors';
 const DEPT_ORDER = new Map(DEPARTMENTS.map((d, i) => [d.name, i]));
@@ -34,6 +35,7 @@ function stripTitle(name) {
 
 function doctorCard(d, { isNew = false } = {}) {
   const color = deptMeta(d.department).color;
+  const canToggle = can('doctors.availability');
   return html`<article class="card doc-card${d.available ? '' : ' is-off'}${isNew ? ' is-new' : ''}" data-id="${d.id}" style="${deptStyle(d.department)}">
       <div class="doc-card-main">
         <span class="doc-avatar">${avatar(d.name, { color, size: 48 })}</span>
@@ -50,7 +52,7 @@ function doctorCard(d, { isNew = false } = {}) {
         </span>
         <label class="switch switch-success doc-switch">
           <input type="checkbox" role="switch" data-toggle="${d.id}" ${d.available ? 'checked' : ''}
-                 aria-label="${d.name} available">
+                 aria-label="${d.name} available" ${canToggle ? '' : html`disabled title="Reception or an admin changes availability"`}>
           <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
         </label>
       </div>
@@ -96,7 +98,7 @@ export default {
               <input class="input" type="search" placeholder="Search by name or qualification" aria-label="Search doctors" data-search autocomplete="off">
             </div>
             <p class="doc-summary" data-summary aria-live="polite"></p>
-            <button type="button" class="btn btn-primary doc-add" data-add>${icon('plus', { size: 16 })}<span>Add doctor</span></button>
+            ${can('doctors.create') ? html`<button type="button" class="btn btn-primary doc-add" data-add>${icon('plus', { size: 16 })}<span>Add doctor</span></button>` : ''}
           </div>
           <div class="doc-filters" role="group" aria-label="Filter by department" data-filters></div>
         </div>
@@ -151,7 +153,7 @@ export default {
             : 'Add a doctor to this department to start taking patients.',
           action: searching
             ? { label: 'Clear filters', icon: 'x', variant: 'secondary', action: 'clear' }
-            : { label: 'Add doctor', icon: 'plus', action: 'add' },
+            : can('doctors.create') ? { label: 'Add doctor', icon: 'plus', action: 'add' } : null,
         })}</div>`;
         return;
       }
@@ -350,7 +352,7 @@ export default {
     }, 150);
     $search.addEventListener('input', onSearch);
 
-    el.querySelector('[data-add]').addEventListener('click', openAddDoctor);
+    el.querySelector('[data-add]')?.addEventListener('click', openAddDoctor);
 
     $grid.addEventListener('change', (e) => {
       const input = e.target.closest('[data-toggle]');
@@ -358,7 +360,7 @@ export default {
     });
     $grid.addEventListener('click', (e) => {
       const action = e.target.closest('[data-action]')?.dataset.action;
-      if (action === 'add') openAddDoctor();
+      if (action === 'add' && can('doctors.create')) openAddDoctor();
       if (action === 'clear') {
         state.search = '';
         $search.value = '';

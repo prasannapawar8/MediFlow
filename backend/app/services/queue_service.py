@@ -21,7 +21,7 @@ from app.services.common import (
     resolve_department,
 )
 from app.services.doctor_service import doctor_counts
-from app.services.prediction_service import WaitInput, WaitTimePredictor
+from app.services.prediction_service import EstimateSource, WaitInput, WaitTimePredictor
 
 UP_NEXT_COUNT = 3
 
@@ -52,6 +52,28 @@ def _waiting_positions(conn: sqlite3.Connection, departments: Iterable[str]) -> 
     return positions
 
 
+def _waiting_inputs(
+    conn: sqlite3.Connection, patients: list[dict[str, Any]]
+) -> list[tuple[dict[str, Any], WaitInput]]:
+    """``(patient, model input)`` for each Waiting patient; ``queue_size`` is their position."""
+    waiting = [
+        p for p in patients
+        if p["status"] == PatientStatus.WAITING and p["department"] in DEPARTMENTS_BY_NAME
+    ]
+    if not waiting:
+        return []
+    positions = _waiting_positions(conn, {p["department"] for p in waiting})
+    counts = doctor_counts(conn)
+    return [
+        (p, _wait_input(
+            DEPARTMENTS_BY_NAME[p["department"]],
+            positions[p["id"]],
+            counts.get(p["department"], (0, 0))[1],
+        ))
+        for p in waiting if p["id"] in positions
+    ]
+
+
 def annotate_waiting(
     conn: sqlite3.Connection, predictor: WaitTimePredictor, patients: list[dict[str, Any]]
 ) -> list[dict[str, Any]]:
@@ -59,31 +81,26 @@ def annotate_waiting(
 
     All estimates are computed with a single model call.
     """
-    waiting = [
-        p for p in patients
-        if p["status"] == PatientStatus.WAITING and p["department"] in DEPARTMENTS_BY_NAME
-    ]
-    if not waiting:
+    pairs = _waiting_inputs(conn, patients)
+    if not pairs:
         return patients
-    positions = _waiting_positions(conn, {p["department"] for p in waiting})
-    counts = doctor_counts(conn)
-    waiting = [p for p in waiting if p["id"] in positions]
-    inputs = [
-        _wait_input(
-            DEPARTMENTS_BY_NAME[p["department"]],
-            positions[p["id"]],
-            counts.get(p["department"], (0, 0))[1],
-        )
-        for p in waiting
-    ]
-    estimates, source = predictor.estimate(inputs)
-    for patient, estimate in zip(waiting, estimates, strict=True):
+    estimates, source = predictor.estimate([item for _, item in pairs])
+    for (patient, item), estimate in zip(pairs, estimates, strict=True):
         patient.update(
-            queue_position=positions[patient["id"]],
+            queue_position=item.queue_size,
             estimated_wait_min=estimate,
             estimate_source=source,
         )
     return patients
+
+
+def estimate_snapshot(
+    conn: sqlite3.Connection, predictor: WaitTimePredictor, patient: dict[str, Any]
+) -> tuple[WaitInput, float, EstimateSource]:
+    """The live estimate for one Waiting patient together with the model inputs behind it."""
+    [(_, item)] = _waiting_inputs(conn, [patient])
+    [estimate], source = predictor.estimate([item])
+    return item, estimate, source
 
 
 def get_queue(

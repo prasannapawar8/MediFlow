@@ -1,6 +1,8 @@
 from __future__ import annotations
 
-from pydantic import BaseModel
+from typing import Annotated
+
+from pydantic import BaseModel, StringConstraints
 
 
 class Health(BaseModel):
@@ -52,4 +54,37 @@ class ActivityEntry(BaseModel):
     type: str
     message: str
     token: str | None
+    actor: str | None
     created_at: str
+
+
+class DemoAccount(BaseModel):
+    username: str
+    password: str
+    role: str
+
+
+class PaymentsConfig(BaseModel):
+    counter_methods: list[str]
+    upi_id: str | None
+    upi_payee: str
+    online: bool
+    razorpay_key_id: str | None
+
+
+class AppConfig(BaseModel):
+    hospital_name: str
+    version: str
+    environment: str
+    demo_mode: bool
+    demo_accounts: list[DemoAccount]
+    allow_signup: bool
+    needs_setup: bool
+    payments: PaymentsConfig
+
+
+class SettingsUpdate(BaseModel):
+    hospital_name: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=2, max_length=100)
+    ] | None = None
+    allow_signup: bool | None = None

@@ -6,11 +6,11 @@ import sqlite3
 from typing import Any
 
 from app.core.constants import PatientStatus, Priority
-from app.core.errors import BusinessRuleError, InvalidTransitionError, NotFoundError
+from app.core.errors import BusinessRuleError, InvalidTransitionError
 from app.db.connection import transaction
-from app.schemas.common import PaymentConfirm
+from app.schemas.common import Payment
 from app.schemas.patient import PatientCreate
-from app.services import activity_service
+from app.services import activity_service, payment_service
 from app.services.activity_service import ActivityType
 from app.services.common import (
     fetch_patient,
@@ -19,27 +19,60 @@ from app.services.common import (
     patient_from_row,
     resolve_department,
 )
+from app.services.payment_service import Purpose, RazorpayConfig, RecordedPayment
 from app.services.prediction_service import WaitTimePredictor
-from app.services.queue_service import annotate_waiting
+from app.services.queue_service import annotate_waiting, estimate_snapshot
 
 
 def make_token(patient_id: int) -> str:
     return f"T{patient_id:03d}"
 
 
+def _store_payment(
+    conn: sqlite3.Connection, patient_id: int, record: RecordedPayment
+) -> None:
+    sets, values = payment_service.assignments(record)
+    conn.execute(f"UPDATE patients SET {sets} WHERE id = ?", (*values, patient_id))
+
+
+def _store_estimate_snapshot(
+    conn: sqlite3.Connection, predictor: WaitTimePredictor, patient_id: int, token: str
+) -> None:
+    """Keep the estimate printed on the ticket and its model inputs (accuracy + retraining)."""
+    item, estimate, source = estimate_snapshot(conn, predictor, fetch_patient(conn, token))
+    conn.execute(
+        "UPDATE patients SET estimate_at_registration_min = ?, "
+        "estimate_source_at_registration = ?, est_queue_size = ?, est_avg_service_time = ?, "
+        "est_hour = ?, est_doctors_available = ? WHERE id = ?",
+        (estimate, source, item.queue_size, item.avg_service_time, item.hour_of_day,
+         item.doctors_available, patient_id),
+    )
+
+
 def register(
-    conn: sqlite3.Connection, predictor: WaitTimePredictor, data: PatientCreate
+    conn: sqlite3.Connection,
+    predictor: WaitTimePredictor,
+    data: PatientCreate,
+    razorpay: RazorpayConfig = RazorpayConfig(),
 ) -> dict[str, Any]:
+    """Register a Waiting patient; an optional payment is charged the consultation fee."""
     department = resolve_department(data.department)
     with transaction(conn):
         cursor = conn.execute(
             "INSERT INTO patients (name, age, gender, mobile, place, department, priority, status, "
-            "registered_at, payment_id, amount_paid) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "registered_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (data.name, data.age, data.gender, data.mobile, data.place, department.name,
-             data.priority, PatientStatus.WAITING, now_iso(), data.payment_id, data.amount_paid),
+             data.priority, PatientStatus.WAITING, now_iso()),
         )
-        token = make_token(cursor.lastrowid)
-        conn.execute("UPDATE patients SET token = ? WHERE id = ?", (token, cursor.lastrowid))
+        patient_id = cursor.lastrowid
+        token = make_token(patient_id)
+        conn.execute("UPDATE patients SET token = ? WHERE id = ?", (token, patient_id))
+        _store_estimate_snapshot(conn, predictor, patient_id, token)
+        if data.payment is not None:
+            _store_payment(conn, patient_id, payment_service.record_payment(
+                conn, data.payment, purpose=Purpose.REGISTRATION, ref=department.name,
+                amount=department.consultation_fee, razorpay=razorpay,
+            ))
         suffix = " (Emergency)" if data.priority == Priority.EMERGENCY else ""
         activity_service.log(
             conn,
@@ -81,20 +114,29 @@ def list_patients(
 
 
 def confirm_payment(
-    conn: sqlite3.Connection, predictor: WaitTimePredictor, token: str, payment: PaymentConfirm
+    conn: sqlite3.Connection,
+    predictor: WaitTimePredictor,
+    token: str,
+    payment: Payment,
+    razorpay: RazorpayConfig = RazorpayConfig(),
 ) -> dict[str, Any]:
+    """Record a later payment of the consultation fee; 409 if the patient has already paid."""
     token = normalize_token(token)
     with transaction(conn):
-        cursor = conn.execute(
-            "UPDATE patients SET payment_id = ?, amount_paid = ? WHERE token = ?",
-            (payment.payment_id, payment.amount, token),
+        patient = fetch_patient(conn, token)  # 404 for an unknown token
+        if patient["payment_id"]:
+            raise InvalidTransitionError("Already paid")
+        department = resolve_department(patient["department"])
+        record = payment_service.record_payment(
+            conn, payment, purpose=Purpose.REGISTRATION, ref=department.name,
+            amount=department.consultation_fee, razorpay=razorpay,
         )
-        if cursor.rowcount == 0:
-            raise NotFoundError(f"Patient {token} not found")
+        _store_payment(conn, patient["id"], record)
         activity_service.log(
             conn,
             ActivityType.PAYMENT_CONFIRMED,
-            f"Payment ₹{payment.amount} confirmed for {token}",
+            f"Payment ₹{record.amount} ({record.method}) received for {token} "
+            f"— {record.receipt}",
             token,
         )
     return get_patient(conn, predictor, token)

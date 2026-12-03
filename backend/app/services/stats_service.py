@@ -1,21 +1,28 @@
-"""Dashboard statistics for today (local date)."""
+"""Dashboard statistics for today (local date) and live accuracy of the wait estimates."""
 
 from __future__ import annotations
 
 import sqlite3
-from datetime import datetime
+from datetime import datetime, timedelta
 from statistics import fmean
-from typing import Any
+from typing import Any, Final
 
 from app.core.constants import DEPARTMENTS, AppointmentStatus, PatientStatus
-from app.services.common import today_iso
+from app.services.common import now, today_iso
 from app.services.doctor_service import doctor_counts
 
 HOURS = range(8, 21)  # 08:00–20:59, the dashboard chart window
+LIVE_WINDOW_DAYS: Final = 30
 
 
 def _scalar(conn: sqlite3.Connection, sql: str, params: tuple[Any, ...] = ()) -> int:
     return conn.execute(sql, params).fetchone()[0] or 0
+
+
+def _actual_wait_min(row: sqlite3.Row) -> float:
+    """Real wait in minutes: called_at − registered_at."""
+    called = datetime.fromisoformat(row["called_at"])
+    return (called - datetime.fromisoformat(row["registered_at"])).total_seconds() / 60
 
 
 def _avg_wait_today(conn: sqlite3.Connection, today: str) -> float | None:
@@ -24,12 +31,25 @@ def _avg_wait_today(conn: sqlite3.Connection, today: str) -> float | None:
         "WHERE substr(called_at, 1, 10) = ? AND registered_at IS NOT NULL",
         (today,),
     )
-    waits = [
-        (datetime.fromisoformat(r["called_at"]) - datetime.fromisoformat(r["registered_at"]))
-        .total_seconds() / 60
-        for r in rows
-    ]
+    waits = [_actual_wait_min(r) for r in rows]
     return round(fmean(waits), 1) if waits else None
+
+
+def live_accuracy(conn: sqlite3.Connection) -> dict[str, Any]:
+    """Ticket estimate vs real wait for patients called in the last ``LIVE_WINDOW_DAYS`` days."""
+    since = (now() - timedelta(days=LIVE_WINDOW_DAYS)).isoformat(timespec="seconds")
+    rows = conn.execute(
+        "SELECT registered_at, called_at, estimate_at_registration_min FROM patients "
+        "WHERE called_at >= ? AND registered_at IS NOT NULL "
+        "AND estimate_at_registration_min IS NOT NULL",
+        (since,),
+    )
+    errors = [abs(_actual_wait_min(r) - r["estimate_at_registration_min"]) for r in rows]
+    return {
+        "samples": len(errors),
+        "mae_min": round(fmean(errors), 1) if errors else None,
+        "window_days": LIVE_WINDOW_DAYS,
+    }
 
 
 def get_stats(conn: sqlite3.Connection) -> dict[str, Any]:
@@ -55,15 +75,14 @@ def get_stats(conn: sqlite3.Connection) -> dict[str, Any]:
         )
     }
     counts = doctor_counts(conn).values()
-    revenue = _scalar(
-        conn,
-        "SELECT COALESCE(SUM(amount_paid), 0) FROM patients WHERE substr(registered_at, 1, 10) = ?",
-        (today,),
-    ) + _scalar(
-        conn,
-        "SELECT COALESCE(SUM(amount_paid), 0) FROM appointments "
-        "WHERE substr(created_at, 1, 10) = ?",
-        (today,),
+    paid_today = (f"{today}T00:00:00", f"{today}T23:59:59")
+    revenue = sum(
+        _scalar(
+            conn,
+            f"SELECT COALESCE(SUM(amount_paid), 0) FROM {table} WHERE paid_at BETWEEN ? AND ?",
+            paid_today,
+        )
+        for table in ("patients", "appointments")
     )
     return {
         "waiting": status_counts.get(PatientStatus.WAITING, 0),

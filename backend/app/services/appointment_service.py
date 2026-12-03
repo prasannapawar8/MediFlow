@@ -5,17 +5,19 @@ import sqlite3
 from typing import Any
 
 from app.core.constants import AppointmentStatus
-from app.core.errors import BusinessRuleError, NotFoundError
+from app.core.errors import BusinessRuleError, InvalidTransitionError, NotFoundError
 from app.db.connection import transaction
 from app.schemas.appointment import AppointmentCreate
-from app.schemas.common import PaymentConfirm
-from app.services import activity_service
+from app.schemas.common import OnlinePayment, Payment
+from app.services import activity_service, payment_service
 from app.services.activity_service import ActivityType
 from app.services.common import now, now_iso, resolve_department
+from app.services.payment_service import Purpose, RazorpayConfig, RecordedPayment
 
 _SELECT = (
     "SELECT a.id, a.patient_name, a.mobile, a.department, a.doctor_id, d.name AS doctor_name, "
-    "a.date, a.time, a.reason, a.status, a.fee, a.payment_id, a.amount_paid, a.created_at "
+    "a.date, a.time, a.reason, a.status, a.fee, a.payment_id, a.amount_paid, a.payment_method, "
+    "a.payment_ref, a.paid_at, a.created_at "
     "FROM appointments a LEFT JOIN doctors d ON d.id = a.doctor_id"
 )
 
@@ -74,26 +76,43 @@ def _ensure_slot_free(conn: sqlite3.Connection, doctor: sqlite3.Row, date: str, 
         raise BusinessRuleError(f"{doctor['name']} already has an appointment at {slot_label(date, time)}")
 
 
+def _store_payment(
+    conn: sqlite3.Connection, appointment_id: int, record: RecordedPayment
+) -> None:
+    sets, values = payment_service.assignments(record)
+    conn.execute(
+        f"UPDATE appointments SET {sets}, status = ? WHERE id = ?",
+        (*values, AppointmentStatus.CONFIRMED, appointment_id),
+    )
+
+
 def create_appointment(conn: sqlite3.Connection, data: AppointmentCreate) -> dict[str, Any]:
+    """Book a slot; a counter payment (charged the appointment fee) makes it Confirmed."""
     department = resolve_department(data.department)
     current = now()
     if data.date < current.date():
         raise BusinessRuleError("Appointment date cannot be in the past")
     if data.date == current.date() and data.time < current.strftime("%H:%M"):
         raise BusinessRuleError("Appointment time has already passed today")
-    status = AppointmentStatus.CONFIRMED if data.payment_id else AppointmentStatus.SCHEDULED
+    if isinstance(data.payment, OnlinePayment):
+        # A Razorpay order is created for an existing appointment, so it cannot exist yet.
+        raise BusinessRuleError("Book the appointment first, then pay online")
     date_iso = data.date.isoformat()
     with transaction(conn):
         doctor = _pick_doctor(conn, department.name, data.doctor_id, date_iso, data.time)
         _ensure_slot_free(conn, doctor, date_iso, data.time)
         cursor = conn.execute(
             "INSERT INTO appointments (patient_name, mobile, department, doctor_id, date, time, "
-            "reason, status, fee, payment_id, amount_paid, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (data.patient_name, data.mobile, department.name, doctor["id"],
-             data.date.isoformat(), data.time, data.reason or None, status,
-             department.appointment_fee, data.payment_id, data.amount_paid, now_iso()),
+            "reason, status, fee, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (data.patient_name, data.mobile, department.name, doctor["id"], date_iso, data.time,
+             data.reason or None, AppointmentStatus.SCHEDULED, department.appointment_fee,
+             now_iso()),
         )
+        if data.payment is not None:
+            _store_payment(conn, cursor.lastrowid, payment_service.record_payment(
+                conn, data.payment, purpose=Purpose.APPOINTMENT, ref=str(cursor.lastrowid),
+                amount=department.appointment_fee,
+            ))
         activity_service.log(
             conn,
             ActivityType.APPOINTMENT_BOOKED,
@@ -148,18 +167,26 @@ def update_status(conn: sqlite3.Connection, appointment_id: int, status: str) ->
 
 
 def confirm_payment(
-    conn: sqlite3.Connection, appointment_id: int, payment: PaymentConfirm
+    conn: sqlite3.Connection,
+    appointment_id: int,
+    payment: Payment,
+    razorpay: RazorpayConfig = RazorpayConfig(),
 ) -> dict[str, Any]:
+    """Record payment of the appointment fee and confirm it; 409 if already paid."""
     with transaction(conn):
-        cursor = conn.execute(
-            "UPDATE appointments SET payment_id = ?, amount_paid = ?, status = ? WHERE id = ?",
-            (payment.payment_id, payment.amount, AppointmentStatus.CONFIRMED, appointment_id),
+        appointment = get_appointment(conn, appointment_id)  # 404 for an unknown id
+        if appointment["payment_id"]:
+            raise InvalidTransitionError("Already paid")
+        amount = payment_service.appointment_amount(appointment["fee"], appointment["department"])
+        record = payment_service.record_payment(
+            conn, payment, purpose=Purpose.APPOINTMENT, ref=str(appointment_id), amount=amount,
+            razorpay=razorpay,
         )
-        if cursor.rowcount == 0:
-            raise NotFoundError(f"Appointment {appointment_id} not found")
+        _store_payment(conn, appointment_id, record)
         activity_service.log(
             conn,
             ActivityType.PAYMENT_CONFIRMED,
-            f"Payment ₹{payment.amount} confirmed for appointment #{appointment_id}",
+            f"Payment ₹{record.amount} ({record.method}) received for appointment "
+            f"#{appointment_id} — {record.receipt}",
         )
     return get_appointment(conn, appointment_id)

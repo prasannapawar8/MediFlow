@@ -1,0 +1,38 @@
+# MediFlow on one machine (hospital LAN or a laptop).
+#
+#   cp .env.example .env        # then edit .env
+#   docker compose up -d --build
+#   open http://<this-machine-ip>:8000
+#
+# For a public server with HTTPS, add the Caddy overlay:
+#   docker compose -f docker-compose.yml -f deploy/docker-compose.prod.yml up -d --build
+
+services:
+  app:
+    build: .
+    image: mediflow:latest
+    container_name: mediflow
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false   # runs with image defaults if .env is missing
+    environment:
+      MEDIFLOW_DB_PATH: /data/hospital.db
+      PORT: "8000"
+      # Plain http on the LAN: browsers drop "Secure" cookies over http, so login needs this off.
+      # The HTTPS overlay (deploy/docker-compose.prod.yml) turns it back on.
+      MEDIFLOW_COOKIE_SECURE: ${MEDIFLOW_COOKIE_SECURE:-false}
+      # No proxy in front: ignore client-supplied X-Forwarded-For (login throttle uses the real IP).
+      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-127.0.0.1}
+    ports:
+      - "${HOST_PORT:-8000}:8000"
+    volumes:
+      - mediflow-data:/data
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+volumes:
+  mediflow-data:

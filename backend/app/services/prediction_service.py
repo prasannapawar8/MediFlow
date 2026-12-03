@@ -25,7 +25,8 @@ PREDICTION_NOTE = (
 
 _INFO_KEYS = (
     "model", "n_estimators", "trained_at", "dataset", "n_samples", "train_size", "test_size",
-    "metrics", "feature_importance", "feature_ranges", "max_queue_per_doctor", "load_rule", "note",
+    "metrics", "feature_importance", "feature_ranges", "max_queue_per_doctor", "load_rule",
+    "real_samples", "note",
 )
 
 

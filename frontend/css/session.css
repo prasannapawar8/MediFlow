@@ -1,0 +1,361 @@
+/* ==========================================================================
+   Session UI shared across screens: auth mode of the shell, the account menu in the
+   sidebar footer, the Staff nav badge, password fields and the "no access" state.
+   ========================================================================== */
+
+/* -------------------------------------------- auth mode (no sidebar/topbar) */
+
+.is-auth .sidebar,
+.is-auth .sidebar-scrim,
+.is-auth .topbar,
+.boot-auth .sidebar,
+.boot-auth .topbar {
+  display: none;
+}
+
+.is-auth .app,
+.boot-auth .app {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.is-auth .view-outlet {
+  max-width: none;
+  padding: 0;
+}
+
+/* Until the session is known, never flash the shell's nav for a signed-out visitor. */
+html:not(.has-session) .sidebar .nav,
+html:not(.has-session) .sidebar .account {
+  visibility: hidden;
+}
+
+/* Brand caption = hospital name (can be long) */
+.brand-text {
+  min-width: 0;
+}
+
+.brand-caption {
+  max-width: 170px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ------------------------------------------------------------ nav badge */
+
+.nav-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: var(--r-full);
+  background: var(--warning);
+  color: #fff;
+  font-family: var(--mono);
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-bold);
+  line-height: 1;
+}
+
+.nav-badge[hidden] {
+  display: none;
+}
+
+/* ---------------------------------------------------------- account menu */
+
+.account {
+  position: relative;
+  margin-bottom: 10px;
+}
+
+.account-button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px;
+  border: 1px solid transparent;
+  border-radius: var(--r);
+  text-align: left;
+  transition: background-color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease);
+}
+
+.account-button:hover,
+.account-button[aria-expanded="true"] {
+  background: var(--surface-2);
+  border-color: var(--border);
+}
+
+.account-button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.account-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1 1 auto;
+  line-height: 1.25;
+}
+
+.account-name {
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.account-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+  min-width: 0;
+}
+
+.account-dept {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.account-chevron {
+  color: var(--text-3);
+  transition: transform var(--t) var(--ease-out);
+}
+
+.account-button[aria-expanded="true"] .account-chevron {
+  transform: rotate(180deg);
+}
+
+.role-badge {
+  height: 20px;
+  padding: 0 7px;
+  font-size: var(--fs-2xs);
+}
+
+.role-badge.is-admin { --tone: var(--info); --tone-bg: var(--info-bg); }
+.role-badge.is-reception { --tone: var(--primary); --tone-bg: var(--primary-50); }
+.role-badge.is-doctor { --tone: var(--success); --tone-bg: var(--success-bg); }
+
+.account-menu {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 6px);
+  z-index: 5;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-3);
+  transform-origin: 50% 100%;
+  animation: account-menu-in 180ms var(--ease-out) both;
+}
+
+.account-menu[hidden] {
+  display: none;
+}
+
+@keyframes account-menu-in {
+  from { opacity: 0; transform: translateY(4px) scale(0.98); }
+}
+
+.account-menu-head {
+  padding: 8px 10px 10px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--border);
+}
+
+.account-menu-user {
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+}
+
+.account-menu-sub {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  font-family: var(--mono);
+}
+
+.account-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 10px;
+  border-radius: var(--r-sm);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  color: var(--text-2);
+  text-align: left;
+}
+
+.account-menu-item .icon {
+  color: var(--text-3);
+}
+
+.account-menu-item:hover,
+.account-menu-item:focus-visible {
+  outline: none;
+  background: var(--surface-3);
+  color: var(--text);
+}
+
+.account-menu-item.is-danger:hover,
+.account-menu-item.is-danger:focus-visible,
+.account-menu-item.is-danger:hover .icon,
+.account-menu-item.is-danger:focus-visible .icon {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+/* ------------------------------------------------------- password fields */
+
+.pw-wrap {
+  position: relative;
+}
+
+.pw-wrap .input {
+  padding-right: 46px;
+}
+
+/* Edge/IE native reveal button would duplicate ours */
+.pw-input::-ms-reveal,
+.pw-input::-ms-clear {
+  display: none;
+}
+
+.pw-toggle {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-sm);
+  color: var(--text-3);
+  transform: translateY(-50%);
+  transition: color var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease);
+}
+
+.pw-toggle:hover {
+  color: var(--text);
+  background: var(--surface-3);
+}
+
+.pw-toggle:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
+.pw-toggle[aria-pressed="true"] {
+  color: var(--primary);
+}
+
+.pw-caps {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  color: var(--warning);
+}
+
+.pw-caps[hidden] {
+  display: none;
+}
+
+.pw-meter {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.pw-meter span {
+  height: 4px;
+  border-radius: var(--r-full);
+  background: var(--surface-3);
+  transition: background-color var(--t) var(--ease);
+}
+
+.pw-meter[data-score="0"]:not([data-empty="true"]) span:nth-child(-n + 1) { background: var(--danger); }
+.pw-meter[data-score="1"] span:nth-child(-n + 1) { background: var(--danger); }
+.pw-meter[data-score="2"] span:nth-child(-n + 2) { background: var(--warning); }
+.pw-meter[data-score="3"] span:nth-child(-n + 3) { background: var(--success); }
+.pw-meter[data-score="4"] span { background: var(--success); }
+
+.pw-meter-label {
+  min-height: 1em;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  color: var(--text-3);
+}
+
+.pw-meter-label:empty {
+  display: none;
+}
+
+.pw-meter-label[data-score="0"],
+.pw-meter-label[data-score="1"] { color: var(--danger); }
+.pw-meter-label[data-score="2"] { color: var(--warning); }
+.pw-meter-label[data-score="3"],
+.pw-meter-label[data-score="4"] { color: var(--success); }
+
+.pw-rules {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+
+.pw-rule {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  transition: color var(--t) var(--ease);
+}
+
+.pw-rule .icon {
+  padding: 1px;
+  border-radius: 50%;
+  background: var(--surface-3);
+  color: transparent;
+  transition: background-color var(--t) var(--ease), color var(--t) var(--ease);
+}
+
+.pw-rule.is-ok {
+  color: var(--success);
+}
+
+.pw-rule.is-ok .icon {
+  background: var(--success);
+  color: #fff;
+}
+
+/* ------------------------------------------------------- no-access state */
+
+.access-card .boundary-icon {
+  background: var(--primary-50);
+  color: var(--primary);
+}
+
+/* Read-only hint used by views when a role can see but not change something */
+.readonly-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}

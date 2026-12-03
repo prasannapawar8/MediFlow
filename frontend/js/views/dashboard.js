@@ -13,6 +13,7 @@ import { createPoller } from '../core/poller.js';
 import { getDepartments, on } from '../core/store.js';
 import { deptStyle, deptMeta } from '../core/departments.js';
 import { POLL } from '../config.js';
+import { can, getUser, greetingName } from '../core/session.js';
 import { icon } from '../components/icons.js';
 import { statCard, skeleton, errorState, emptyState, sectionHeader } from '../components/ui.js';
 import { openPatientDrawer } from '../components/drawer.js';
@@ -40,6 +41,11 @@ const ACTIVITY = {
   appointment_status: { icon: 'calendar', tone: 'neutral', label: 'Appointment update' },
   doctor_added: { icon: 'user', tone: 'primary', label: 'Doctor added' },
   doctor_availability: { icon: 'shield-check', tone: 'neutral', label: 'Doctor availability' },
+  user_signup: { icon: 'user-plus', tone: 'called', label: 'Sign-up request' },
+  user_created: { icon: 'user-check', tone: 'primary', label: 'Staff added' },
+  user_updated: { icon: 'user-cog', tone: 'neutral', label: 'Staff updated' },
+  backup_downloaded: { icon: 'database', tone: 'neutral', label: 'Backup downloaded' },
+  settings_changed: { icon: 'settings', tone: 'neutral', label: 'Settings changed' },
 };
 
 /** Activity message with its token turned into a button that opens the patient drawer. */
@@ -66,7 +72,10 @@ function summarySentence(stats, depts) {
 
 /* -------------------------------------------------------------- render */
 
+const firstName = () => greetingName(getUser());
+
 function shell(now) {
+  const name = firstName();
   return html`<div class="view-stack dash">
     <section class="dash-hero" aria-labelledby="dash-greeting">
       <svg class="dash-hero-trace" viewBox="0 0 600 120" preserveAspectRatio="none" aria-hidden="true">
@@ -74,13 +83,14 @@ function shell(now) {
       </svg>
       <div class="dash-hero-text">
         <p class="dash-hero-date">${DATE_FMT.format(now)}</p>
-        <h2 class="dash-hero-title" id="dash-greeting">${greeting(now)}</h2>
+        <h2 class="dash-hero-title" id="dash-greeting">${greeting(now)}${name ? `, ${name}` : ''}</h2>
         <p class="dash-hero-summary" data-slot="summary" aria-live="polite"><span class="skeleton skeleton-line dash-summary-skel"></span></p>
         <p class="dash-hero-status" data-slot="status"></p>
       </div>
       <div class="dash-hero-actions">
-        <a class="btn btn-primary" href="#/register">${icon('user-plus', { size: 16 })}<span>Register patient</span></a>
-        <a class="btn btn-secondary" href="#/appointments">${icon('calendar-plus', { size: 16 })}<span>Book appointment</span></a>
+        ${can('patients.register') ? html`<a class="btn btn-primary" href="#/register">${icon('user-plus', { size: 16 })}<span>Register patient</span></a>` : ''}
+        ${can('appointments.create') ? html`<a class="btn btn-secondary" href="#/appointments">${icon('calendar-plus', { size: 16 })}<span>Book appointment</span></a>` : ''}
+        ${!can('patients.register') && getUser()?.department ? html`<a class="btn btn-primary" href="#/queue?department=${encodeURIComponent(getUser().department)}">${icon('list-ordered', { size: 16 })}<span>Open my queue</span></a>` : ''}
         <a class="btn btn-ghost" href="#/display">${icon('monitor', { size: 16 })}<span>Open display board</span></a>
       </div>
     </section>
@@ -351,7 +361,7 @@ function feedItemHtml(a) {
   const meta = ACTIVITY[a.type] || { icon: 'circle-dot', tone: 'neutral', label: 'Event' };
   return html`<li class="dash-feed-item" data-flip-key="${a.id}">
     <span class="dash-feed-icon tone-${meta.tone}" title="${meta.label}">${icon(meta.icon, { size: 15 })}<span class="sr-only">${meta.label}</span></span>
-    <p class="dash-feed-msg">${activityMessage(a)}</p>
+    <p class="dash-feed-msg">${activityMessage(a)}${a.actor ? html`<span class="dash-feed-actor"> · ${a.actor}</span>` : ''}</p>
     <time class="dash-feed-time" datetime="${a.created_at}" title="${formatTime(a.created_at)}">${relativeTime(a.created_at)}</time>
   </li>`;
 }
@@ -494,7 +504,7 @@ export default {
       lastStats = stats;
       lastOkAt = new Date();
 
-      $('.dash-hero-title', el).textContent = greeting();
+      $('.dash-hero-title', el).textContent = `${greeting()}${firstName() ? `, ${firstName()}` : ''}`;
       slot('summary').innerHTML = summarySentence(stats, depts);
       slot('status').innerHTML = html`<span class="dash-updated">${icon('refresh', { size: 13 })}Updated ${formatTime(lastOkAt)}</span>`;
       if (intro) {

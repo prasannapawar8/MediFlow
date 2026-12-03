@@ -1,0 +1,423 @@
+/* Staff & settings view — .staff- prefix (see README-FRONTEND.md). */
+
+/* ---------------------------------------------------- sign-up requests */
+
+.staff-requests {
+  position: relative;
+  overflow: hidden;
+  border-color: color-mix(in srgb, var(--warning) 40%, var(--border));
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--warning) 7%, transparent), transparent 120px),
+    var(--surface);
+}
+
+.staff-requests[hidden] {
+  display: none;
+}
+
+.staff-requests-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.staff-requests-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 38px;
+  width: 38px;
+  height: 38px;
+  border-radius: var(--r);
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+.staff-req-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 22px;
+  margin-left: 6px;
+  padding: 0 7px;
+  border-radius: var(--r-full);
+  background: var(--warning);
+  color: #fff;
+  font-size: var(--fs-xs);
+  vertical-align: 2px;
+}
+
+.staff-request-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.staff-request {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  background: var(--surface);
+}
+
+.staff-request-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.staff-request-name {
+  font-weight: var(--fw-semibold);
+}
+
+.staff-request-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin-top: 4px;
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+}
+
+.staff-request-actions {
+  display: flex;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+/* -------------------------------------------------------------- people */
+
+.staff-people {
+  overflow: hidden;
+}
+
+.staff-people-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 20px 14px;
+}
+
+.staff-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-2);
+}
+
+.staff-search {
+  flex: 1 1 170px;
+  min-width: 150px;
+  max-width: 280px;
+}
+
+.staff-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.staff-status-filter {
+  width: auto;
+  margin-left: auto;
+}
+
+.staff-pad {
+  padding: 20px;
+}
+
+.staff-table td {
+  padding-top: 11px;
+  padding-bottom: 11px;
+}
+
+.staff-person {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.staff-person-text {
+  min-width: 0;
+}
+
+.staff-person-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: var(--fw-semibold);
+  white-space: nowrap;
+}
+
+.staff-person-user {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+
+.staff-status {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.staff-temp {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-semibold);
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+.staff-last {
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.staff-row.is-disabled .staff-person-name,
+.staff-row.is-disabled .staff-person .avatar {
+  opacity: 0.6;
+}
+
+.staff-row.is-disabled .avatar {
+  filter: grayscale(1);
+}
+
+/* ------------------------------------------------------------ settings */
+
+.staff-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.staff-name-row,
+.staff-temp-row {
+  display: flex;
+  gap: 8px;
+}
+
+.staff-name-row .input,
+.staff-temp-row .input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.staff-setting-row {
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.staff-setting-row .switch {
+  align-items: flex-start;
+}
+
+.staff-setting-row .switch-track {
+  margin-top: 2px;
+}
+
+.staff-backup {
+  display: flex;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.staff-backup-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r);
+  background: var(--surface-3);
+  color: var(--text-2);
+}
+
+.staff-backup-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.staff-backup-title {
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+}
+
+.staff-backup-text .btn {
+  margin-top: 8px;
+}
+
+/* --------------------------------------------------------- modals bits */
+
+.staff-form [hidden] {
+  display: none;
+}
+
+.staff-form [data-notice]:empty {
+  display: none;
+}
+
+.staff-handover-pw {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--r);
+  background: var(--surface-2);
+}
+
+.staff-handover-pw code {
+  font-size: var(--fs-xl);
+  font-weight: var(--fw-bold);
+  letter-spacing: 0.04em;
+  color: var(--text);
+  user-select: all;
+  overflow-wrap: anywhere;
+}
+
+.staff-handover .hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+/* ---------------------------------------------------------- responsive */
+
+.staff-grid {
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 330px);
+}
+
+@media (max-width: 1099px) {
+  .staff-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The people card decides its own layout from its width (sidebar, settings column and the
+   window all change it): a table when there is room, stacked cards when there isn't. */
+.staff-people {
+  container: staff-people / inline-size;
+}
+
+.staff-table th,
+.staff-table td {
+  padding-left: 12px;
+  padding-right: 12px;
+}
+
+.staff-table th:first-child,
+.staff-table td:first-child {
+  padding-left: 20px;
+}
+
+@container staff-people (max-width: 860px) {
+  .staff-act-label {
+    display: none;
+  }
+}
+
+@media (max-width: 719px) {
+  .staff-people-head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .staff-search {
+    flex: 1 1 100%;
+  }
+
+  .staff-status-filter {
+    margin-left: 0;
+  }
+
+  .staff-request {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .staff-request-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+  }
+}
+
+@container staff-people (max-width: 700px) {
+  /* Table → stacked cards */
+  .staff-table thead {
+    display: none;
+  }
+
+  .staff-table,
+  .staff-table tbody,
+  .staff-table tr,
+  .staff-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .staff-table tr {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 8px 12px;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .staff-table tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .staff-table td {
+    padding: 0;
+    border: 0;
+  }
+
+  .staff-table td[data-label="Name"] {
+    grid-column: 1 / 2;
+  }
+
+  .staff-table td.cell-actions {
+    grid-column: 2 / 3;
+    grid-row: 1 / 2;
+    align-self: start;
+  }
+
+  .staff-table td[data-label="Role"],
+  .staff-table td[data-label="Department"],
+  .staff-table td[data-label="Status"],
+  .staff-table td[data-label="Last sign-in"] {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: var(--fs-sm);
+  }
+
+  .staff-table td[data-label]:not([data-label="Name"])::before {
+    content: attr(data-label);
+    font-size: var(--fs-xs);
+    color: var(--text-3);
+  }
+
+  .staff-act-label {
+    display: none;
+  }
+}

@@ -820,3 +820,10 @@
   padding-inline: 4px;
   margin-inline: -4px;
 }
+
+/* Who did it (activity `actor`) */
+.dash-feed-actor {
+  color: var(--text-3);
+  font-weight: var(--fw-medium);
+  white-space: nowrap;
+}

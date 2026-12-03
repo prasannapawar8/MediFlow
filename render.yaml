@@ -1,0 +1,40 @@
+# Render Blueprint for MediFlow (Docker runtime).
+# Render dashboard -> New -> Blueprint -> pick this repo. See docs/DEPLOYMENT.md (path C).
+#
+# A persistent disk needs a paid instance type (Starter or above). On the FREE plan remove the
+# `disk:` block and set MEDIFLOW_DEMO_MODE=true: the database is then wiped on every restart/deploy,
+# which is fine for a throwaway demo and NOT for real patients.
+
+services:
+  - type: web
+    name: mediflow
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    plan: starter
+    region: singapore          # closest Render region to India
+    autoDeploy: true
+    healthCheckPath: /api/health
+    disk:
+      name: mediflow-data
+      mountPath: /data         # MEDIFLOW_DB_PATH=/data/hospital.db (set in the image)
+      sizeGB: 1
+    envVars:
+      - key: MEDIFLOW_ENV
+        value: production
+      - key: MEDIFLOW_DEMO_MODE
+        value: "false"
+      - key: MEDIFLOW_HOSPITAL_NAME
+        sync: false            # prompted on first Blueprint deploy
+      # Leave ADMIN_PASSWORD blank to create the admin in the browser on first visit,
+      # or enter a password you will remember (it is never generated for you).
+      - key: MEDIFLOW_ADMIN_USERNAME
+        value: admin
+      - key: MEDIFLOW_ADMIN_PASSWORD
+        sync: false
+      - key: MEDIFLOW_UPI_ID
+        sync: false
+      - key: MEDIFLOW_RAZORPAY_KEY_ID
+        sync: false
+      - key: MEDIFLOW_RAZORPAY_KEY_SECRET
+        sync: false

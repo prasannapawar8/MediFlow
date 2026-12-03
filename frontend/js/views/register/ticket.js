@@ -1,10 +1,14 @@
 /**
  * Token card shown after a successful registration. The ticket itself is the `.print-slip`,
- * so window.print() prints only the slip (see css/layout.css print rules).
+ * so window.print() prints only the slip (see css/layout.css print rules). It doubles as the
+ * payment receipt: receipt no (server `payment_id`), method, amount and paid time — or the fee
+ * still due for a "pay later" registration. Print styles (register.css) fit 80 mm thermal
+ * rolls and A5 sheets.
  */
 import { html, formatTime, formatDate, formatMinutes, inr } from '../../core/utils.js';
 import { deptStyle } from '../../core/departments.js';
-import { HOSPITAL_NAME } from '../../config.js';
+import { hospitalName } from '../../core/session.js';
+import { methodLabel } from '../../core/payment.js';
 import { icon } from '../../components/icons.js';
 import { deptChip, deptIcon, priorityBadge } from '../../components/ui.js';
 import { reducedMotion } from '../../core/motion.js';
@@ -21,9 +25,37 @@ function aheadText(position) {
   return `${ahead} ${ahead === 1 ? 'patient' : 'patients'} ahead`;
 }
 
-/** @param {object} p  Patient returned by POST /patients/register */
-export function ticketView(p) {
+/** Receipt block of the slip (exported so the view can refresh it once a due fee is paid). */
+export function receiptHtml(p, fee) {
+  const paid = !!p.payment_id;
+  if (!paid) {
+    return html`<div class="reg-receipt is-due">
+      <p class="reg-receipt-title">Fee due</p>
+      <p class="reg-receipt-due"><span class="num">${fee != null ? inr(fee) : '—'}</span><span>Pay at the registration desk before your consultation.</span></p>
+    </div>`;
+  }
+  const ref = p.payment_ref && p.payment_method !== 'online' ? p.payment_ref : '';
+  return html`<div class="reg-receipt">
+    <p class="reg-receipt-title">Payment receipt</p>
+    <dl class="reg-receipt-rows">
+      <div><dt>Receipt no</dt><dd class="mono">${p.payment_id}</dd></div>
+      <div><dt>Amount paid</dt><dd class="num reg-receipt-amount">${inr(p.amount_paid)}</dd></div>
+      <div><dt>Method</dt><dd>${methodLabel(p.payment_method) || '—'}</dd></div>
+      ${ref ? html`<div><dt>Reference</dt><dd class="mono reg-receipt-ref">${ref}</dd></div>` : ''}
+      ${p.payment_method === 'online' && p.payment_ref ? html`<div><dt>Razorpay id</dt><dd class="mono reg-receipt-ref">${p.payment_ref}</dd></div>` : ''}
+      <div><dt>Paid at</dt><dd class="num">${formatTime(p.paid_at)}, ${formatDate(p.paid_at)}</dd></div>
+    </dl>
+  </div>`;
+}
+
+/**
+ * @param {object} p  Patient returned by POST /patients/register
+ * @param {{ fee?: number }} [opts]  consultation fee, printed as "Fee due" when unpaid
+ */
+export function ticketView(p, { fee = null } = {}) {
   const emergency = p.priority === 'Emergency';
+  // The estimate printed at registration is what the server tracks for live accuracy.
+  const estimate = p.estimate_at_registration_min ?? p.estimated_wait_min;
   return html`
     <div class="reg-result${emergency ? ' is-emergency' : ''}" style="${deptStyle(p.department)}">
       <div class="reg-result-head">
@@ -40,7 +72,7 @@ export function ticketView(p) {
             <div class="reg-ticket-brand">
               ${deptIcon(p.department, { size: 34 })}
               <div>
-                <p class="reg-ticket-hospital">${HOSPITAL_NAME}</p>
+                <p class="reg-ticket-hospital">${hospitalName()}</p>
                 <p class="reg-ticket-kind">Outpatient consultation</p>
               </div>
             </div>
@@ -65,7 +97,7 @@ export function ticketView(p) {
             </div>
             <div>
               <dt>Estimated wait</dt>
-              <dd class="num">${formatMinutes(p.estimated_wait_min)}</dd>
+              <dd class="num">${formatMinutes(estimate)}</dd>
               <dd class="reg-ticket-note">${emergency ? 'Called ahead of routine patients' : 'May change with the queue'}</dd>
             </div>
             <div>
@@ -73,12 +105,10 @@ export function ticketView(p) {
               <dd class="num">${formatTime(p.registered_at)}</dd>
               <dd class="reg-ticket-note">${formatDate(p.registered_at)}</dd>
             </div>
-            <div>
-              <dt>Paid</dt>
-              <dd class="num">${inr(p.amount_paid)}</dd>
-              <dd class="reg-ticket-note mono" title="${p.payment_id || ''}">${p.payment_id || 'No payment id'}</dd>
-            </div>
           </dl>
+
+          <hr class="ticket-divider reg-ticket-divider-2">
+          ${receiptHtml(p, fee)}
 
           <p class="reg-ticket-foot">Please wait until your token appears on the display board.</p>
           <span class="reg-ticket-sheen no-print" aria-hidden="true"></span>

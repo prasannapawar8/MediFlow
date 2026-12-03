@@ -10,6 +10,7 @@ venv/
 backend/data/*.db
 backend/data/*.db-wal
 backend/data/*.db-shm
+ml/data/hospital_visits.csv
 *.log
 
 # Environment
@@ -20,3 +21,6 @@ backend/data/*.db-shm
 .idea/
 .DS_Store
 Thumbs.db
+
+# Database backups (deploy/backup.sh)
+backups/

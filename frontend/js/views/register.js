@@ -2,20 +2,22 @@
  * Register Patient — #/register[?department=Cardiology]
  *
  * Form (validated client-side with the backend's rules) + live "Visit summary" side card.
- * Submit → collectPayment → POST /patients/register → token card (printable slip) in place of the form.
+ * Submit → collectPayment (cash / UPI / card / online) → POST /patients/register with `payment`
+ * → token card (printable slip + receipt) in place of the form. "Pay later" registers unpaid
+ * (payment: null); the fee is then collected from the patient drawer.
  */
 import { html, inr, formatMinutes, $ } from '../core/utils.js';
 import { api } from '../core/api.js';
 import { getDepartments, on, emit } from '../core/store.js';
 import { createPoller } from '../core/poller.js';
-import { collectPayment, isDemoMode } from '../core/payment.js';
+import { collectPayment, methodLabel } from '../core/payment.js';
 import { deptMeta, deptStyle } from '../core/departments.js';
 import { POLL } from '../config.js';
 import { icon } from '../components/icons.js';
 import { toast } from '../components/toast.js';
 import { deptIcon, errorState, segmented, skeleton, switchControl } from '../components/ui.js';
 import { validators, FIELD_ORDER, GENDERS, cleanMobile, fieldErrorsFromDetail } from './register/validation.js';
-import { ticketView, alignNotches, bindTicketTilt } from './register/ticket.js';
+import { ticketView, receiptHtml, alignNotches, bindTicketTilt } from './register/ticket.js';
 import { splitFlap } from '../core/split-flap.js';
 import { animateNumber, flashChange, reducedMotion } from '../core/motion.js';
 
@@ -31,7 +33,7 @@ function formView(depts, selected) {
       <header class="reg-form-head">
         <div>
           <h2 class="card-title" id="reg-form-title">Patient details</h2>
-          <p class="card-sub">Every field is required. The token is issued once the fee is paid.</p>
+          <p class="card-sub">Every field is required. Collect the fee now, or register and collect it later.</p>
         </div>
         <span class="reg-step-pill">${icon('user-plus', { size: 14 })}Walk-in</span>
       </header>
@@ -122,13 +124,16 @@ function formView(depts, selected) {
 
       <footer class="reg-form-foot">
         <p class="reg-foot-note">
-          ${icon('shield-check', { size: 16 })}
-          <span>${isDemoMode() ? 'Demo payments: no money is charged.' : 'Payment is collected securely via Razorpay.'}</span>
+          ${icon('wallet', { size: 16 })}
+          <span>Record the fee only once it is received. The slip doubles as the receipt.</span>
         </p>
         <div class="reg-foot-actions">
           <button type="button" class="btn btn-ghost" data-action="clear">Clear</button>
-          <button type="submit" class="btn btn-primary btn-lg reg-submit">
-            ${icon('credit-card', { size: 18 })}<span class="reg-submit-label">Pay &amp; Register</span>
+          <button type="submit" class="btn btn-secondary btn-lg reg-later" data-mode="later" title="Register now and collect the fee later from the patient panel">
+            ${icon('clock', { size: 16 })}<span>Pay later</span>
+          </button>
+          <button type="submit" class="btn btn-primary btn-lg reg-submit" data-mode="pay">
+            ${icon('wallet', { size: 18 })}<span class="reg-submit-label">Collect fee &amp; Register</span>
           </button>
         </div>
       </footer>
@@ -234,6 +239,7 @@ export default {
     /** Payment taken for a registration the server then rejected; reused on the next attempt. */
     let pendingPayment = null;
     let summaryDept = null; // department shown in the summary while the token card is on screen
+    let shownTicket = null; // { patient, fee } of the slip on screen (to refresh an unpaid receipt)
     let swapTimer = 0;
     const cleanups = [];
 
@@ -337,10 +343,10 @@ export default {
       group.classList.toggle('has-dept', !!dept);
       $('.reg-dept-swatch', form).innerHTML = icon(dept ? deptMeta(dept.name).icon : 'building', { size: 16 });
       const label = $('.reg-submit-label', form);
-      label.textContent = dept ? `Pay ${inr(dept.consultation_fee)} & Register` : 'Pay & Register';
-      if (pendingPayment && dept && pendingPayment.amount === dept.consultation_fee) {
-        label.textContent = 'Register (already paid)';
-      }
+      const held = pendingPayment && dept && pendingPayment.amount === dept.consultation_fee;
+      label.textContent = held ? 'Register (fee received)' : dept ? `Collect ${inr(dept.consultation_fee)} & Register` : 'Collect fee & Register';
+      // Money already taken for this attempt: registering unpaid would lose track of it.
+      $('.reg-later', form).disabled = busy || !!held;
       $('.reg-priority', form).classList.toggle('is-on', isEmergency());
       paintSummary();
       renderPending();
@@ -431,11 +437,14 @@ export default {
         return;
       }
       const dept = current();
-      const reusable = !dept || pendingPayment.amount === dept.consultation_fee;
+      const p = pendingPayment;
+      const reusable = !dept || p.amount === dept.consultation_fee;
+      const how = methodLabel(p.payment.method);
+      const ref = p.payment.reference || p.payment.razorpay_payment_id || '';
       box.hidden = false;
       box.innerHTML = reusable
-        ? html`<p class="notice notice-success">${icon('check-circle', { size: 16 })}<span>Payment <span class="mono">${pendingPayment.payment_id}</span> (${inr(pendingPayment.amount)}) was received. Fix the details above and register. The patient won’t be charged again.</span></p>`
-        : html`<p class="notice notice-warning">${icon('alert-triangle', { size: 16 })}<span>The earlier payment of ${inr(pendingPayment.amount)} doesn’t match this department’s fee, so a new payment will be collected. Refund <span class="mono">${pendingPayment.payment_id}</span> at the cash counter.</span></p>`;
+        ? html`<p class="notice notice-success">${icon('check-circle', { size: 16 })}<span>${inr(p.amount)} received by ${how}${ref ? html` (<span class="mono">${ref}</span>)` : ''}, not saved yet. Fix the details above and register. The patient won’t be asked to pay again.</span></p>`
+        : html`<p class="notice notice-warning">${icon('alert-triangle', { size: 16 })}<span>The ${inr(p.amount)} received by ${how} doesn’t match this department’s fee, so a new payment will be collected. ${p.payment.method === 'online' ? 'Refund the online payment from the Razorpay dashboard.' : `Return the ${inr(p.amount)} to the patient.`}</span></p>`;
     }
 
     function bindForm() {
@@ -478,7 +487,8 @@ export default {
 
       form.addEventListener('submit', (e) => {
         e.preventDefault();
-        submit();
+        // Enter in a field means the main action (collect + register), never "pay later".
+        submit(e.submitter?.dataset.mode === 'later' ? 'later' : 'pay', e.submitter);
       });
     }
 
@@ -491,7 +501,7 @@ export default {
 
     /* ---------- submit ---------- */
 
-    async function submit() {
+    async function submit(mode = 'pay', submitter = null) {
       if (busy) return;
       const errors = FIELD_ORDER.map((n) => [n, validateField(n)]).filter(([, m]) => m);
       FIELD_ORDER.forEach((n) => touched.add(n));
@@ -512,30 +522,41 @@ export default {
         priority: isEmergency() ? 'Emergency' : 'Normal',
       };
 
-      const btn = $('.reg-submit', form);
+      const btn = submitter && submitter.dataset.mode ? submitter : $('.reg-submit', form);
+      const buttons = [$('.reg-submit', form), $('.reg-later', form)];
       busy = true;
       btn.setAttribute('aria-busy', 'true');
-      btn.disabled = true;
+      buttons.forEach((b) => {
+        b.disabled = true;
+      });
 
       try {
-        let pay = pendingPayment && pendingPayment.amount === dept.consultation_fee ? pendingPayment : null;
-        if (!pay) {
-          pay = await collectPayment({
-            amount: dept.consultation_fee,
-            purpose: `Consultation, ${dept.name}`,
-            name: body.name,
-            mobile: body.mobile,
-          });
-          if (!ctx.isActive()) return;
-          if (!pay) return; // cancelled: leave the form exactly as it is
+        let held = pendingPayment && pendingPayment.amount === dept.consultation_fee ? pendingPayment : null;
+        let payment = null;
+        if (mode === 'pay') {
+          payment = held?.payment || null;
+          if (!payment) {
+            payment = await collectPayment({
+              purpose: 'registration',
+              amount: dept.consultation_fee,
+              name: body.name,
+              mobile: body.mobile,
+              context: { department: dept.name },
+            });
+            if (!ctx.isActive()) return;
+            if (!payment) return; // cancelled: leave the form exactly as it is
+            held = { payment, amount: dept.consultation_fee, department: dept.name };
+          }
         }
 
         let patient;
         try {
-          patient = await api.patients.register({ ...body, payment_id: pay.payment_id, amount_paid: pay.amount });
+          patient = await api.patients.register({ ...body, payment });
         } catch (err) {
           if (!ctx.isActive()) return;
-          pendingPayment = { payment_id: pay.payment_id, amount: pay.amount };
+          // An online payment the server refused can't be reused; counter money stays held.
+          const rejectedPayment = (err.status === 400 && /payment/i.test(err.message)) || (payment?.method === 'online' && err.status === 503);
+          pendingPayment = payment && !rejectedPayment ? held : null;
           showServerError(err);
           updateDeptUi();
           return;
@@ -543,17 +564,18 @@ export default {
         if (!ctx.isActive()) return;
 
         pendingPayment = null;
-        toast.success(`${patient.name} is ${patient.queue_position ? `#${patient.queue_position} in` : 'in'} the ${patient.department} queue.`, {
-          title: `Token ${patient.token} issued`,
-        });
+        const where = `${patient.name} is ${patient.queue_position ? `#${patient.queue_position} in` : 'in'} the ${patient.department} queue.`;
+        if (payment) toast.success(where, { title: `Token ${patient.token} issued` });
+        else toast.warning(`${where} Fee of ${inr(dept.consultation_fee)} is still due.`, { title: `Token ${patient.token} issued, unpaid` });
         emit('data:changed', { source: 'register' });
-        showTicket(patient);
+        showTicket(patient, dept);
       } finally {
         busy = false;
-        if (btn.isConnected) {
-          btn.removeAttribute('aria-busy');
-          btn.disabled = false;
-        }
+        buttons.forEach((b) => {
+          if (b.isConnected) b.disabled = false;
+        });
+        if (btn.isConnected) btn.removeAttribute('aria-busy');
+        if (form && ctx.isActive()) updateDeptUi();
       }
     }
 
@@ -567,6 +589,8 @@ export default {
         toast.error(fields.length ? 'The server rejected some details. Fix the highlighted fields and try again.' : err.message, {
           title: 'Registration not saved',
         });
+      } else if (err.status === 400 && /payment/i.test(err.message)) {
+        toast.error(`${err.message}. Nothing was recorded; collect the fee again.`, { title: 'Registration not saved' });
       } else if (err.status === 400) {
         if (/department/i.test(err.message)) {
           setFieldError('department', err.message);
@@ -578,8 +602,9 @@ export default {
       }
     }
 
-    function showTicket(patient) {
+    function showTicket(patient, dept = null) {
       const leaving = form;
+      shownTicket = { patient, fee: dept?.consultation_fee ?? null };
       form = null;
       // summary keeps showing the department the patient joined
       summaryDept = patient.department;
@@ -587,7 +612,7 @@ export default {
 
       const swap = () => {
         if (!ctx.isActive()) return;
-        main.innerHTML = ticketView(patient); // CSS: card fades in, ticket rises, the check pops, one sheen sweeps
+        main.innerHTML = ticketView(patient, { fee: dept?.consultation_fee }); // CSS: card fades in, ticket rises, the check pops, one sheen sweeps
         alignNotches(main);
         // The token rolls in like the display board's split-flap, as the ticket settles.
         splitFlap($('.reg-ticket-token', main), patient.token, {
@@ -600,6 +625,7 @@ export default {
         if (main.getBoundingClientRect().top < 0) main.scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' });
         main.querySelector('[data-action="print"]').addEventListener('click', () => window.print());
         main.querySelector('[data-action="another"]').addEventListener('click', () => {
+          shownTicket = null;
           renderForm(patient.department);
           enterNode($('form', main));
           $('#reg-name', main)?.focus();
@@ -629,11 +655,31 @@ export default {
       if (form || summaryDept) paintSummary({ fromPoll: true });
     }
 
+    /** A "pay later" slip on screen whose fee was just collected (patient drawer): show the receipt. */
+    async function refreshShownReceipt() {
+      const t = shownTicket;
+      if (!t || t.patient.payment_id) return;
+      let fresh;
+      try {
+        fresh = await api.patients.get(t.patient.token);
+      } catch {
+        return;
+      }
+      if (!ctx.isActive() || shownTicket !== t || !fresh.payment_id) return;
+      t.patient = fresh;
+      const box = main.querySelector('.reg-receipt');
+      if (box) box.outerHTML = String(receiptHtml(fresh, t.fee));
+      alignNotches(main);
+    }
+
     function startSummaryPolling() {
       const poller = createPoller(refreshDepartments, POLL.dashboard, { immediate: false });
       poller.start();
       cleanups.push(() => poller.stop());
-      cleanups.push(on('data:changed', () => poller.refresh()));
+      cleanups.push(on('data:changed', () => {
+        poller.refresh();
+        refreshShownReceipt();
+      }));
     }
 
     cleanups.push(() => clearTimeout(swapTimer));

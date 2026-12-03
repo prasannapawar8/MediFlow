@@ -5,7 +5,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, Field, StringConstraints, field_validator
 
-from app.schemas.common import Mobile, Money, Name, PaymentId, clean_mobile
+from app.schemas.common import Mobile, Name, Payment, clean_mobile
 
 Time24 = Annotated[str, Field(pattern=r"^([01][0-9]|2[0-3]):[0-5][0-9]$")]
 Reason = Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)]
@@ -19,8 +19,7 @@ class AppointmentCreate(BaseModel):
     date: dt.date
     time: Time24
     reason: Reason | None = None
-    payment_id: PaymentId | None = None
-    amount_paid: Money | None = None
+    payment: Payment | None = None  # given → the appointment is created Confirmed
 
     _clean_mobile = field_validator("mobile", mode="before")(clean_mobile)
 
@@ -44,4 +43,7 @@ class Appointment(BaseModel):
     fee: int | None
     payment_id: str | None
     amount_paid: int | None
+    payment_method: str | None
+    payment_ref: str | None
+    paid_at: str | None
     created_at: str | None

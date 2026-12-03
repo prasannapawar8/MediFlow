@@ -55,3 +55,35 @@ residuals). Take new screenshots after `.\run.ps1 -Demo`.
   Keep: synthetic data, no login/roles, demo payments, SQLite single-server, not tested with real users.
 * **§7.3 Future scope** – remove "feed the live queue to the model" (done) and add "a load-per-doctor feature"
   and "real-time push (WebSocket) instead of polling".
+
+## 4. v4.0 — hostable, hospital-pilot version
+
+v4.0 supersedes the v3.0 counts above; the ML numbers are unchanged.
+
+| What | v3.0 | v4.0 |
+|---|---|---|
+| REST endpoints | 22 | **36** (+ setup, auth ×5, users ×3, admin ×2, config, payments/order) |
+| Database tables | 4 | **8** (+ `users`, `sessions`, `app_settings`, `payment_orders`) |
+| Screens | 8 | **13** (+ Login, Staff sign-up, First-run setup, Change password, Staff & settings) |
+| Automated tests | 96 | **183 pytest tests** (auth, roles, CSRF, security headers, payments, receipts, retraining) |
+| Roles | none | **admin / reception / doctor**, one permission table (`backend/app/core/permissions.py`) |
+| Payments | client-side demo | **counter (cash / UPI QR / card) with server receipts `RCPT-YYYYMMDD-NNNN`; optional Razorpay verified server-side** |
+| Model accuracy | synthetic test set only | **+ live MAE on real visits** (estimate printed at registration vs actual wait); `ml/train_model.py --db` retrains on hospital data |
+| Deployment | local script | **Docker, docker-compose (+ Caddy HTTPS), Render blueprint, GitHub Actions CI, backup script** |
+
+Report sections to add or revise for v4.0:
+
+* **§3 Design** – add the authentication model (server-side sessions in an HttpOnly cookie, scrypt
+  password hashes, CSRF header, roles) and the deployment diagram (browser → Caddy HTTPS → FastAPI → SQLite
+  volume). Source: `docs/ARCHITECTURE.md` (Security & authentication) and `docs/DEPLOYMENT.md`.
+* **§3.5 Database** – the four new tables; `patients` / `appointments` gain `payment_method`,
+  `payment_ref`, `paid_at`; `patients` gains the estimate snapshot columns; `activity_log` gains `actor`.
+* **§4 Implementation** – staff sign-up with admin approval, first-run setup, counter payments with
+  receipts, live accuracy tracking and retraining on real visits.
+* **§5.6 Testing** – 183 tests; add security tests (401/403/429, CSRF, every route covered by the
+  permission table).
+* **§6 Results** – screenshots of Login, Staff & settings, payment sheet with UPI QR, printed slip.
+* **§7.2 Limitations** – remove "no login/roles" and "demo payments". Keep: model trained on synthetic data
+  until a hospital's visits are collected, SQLite single-server, no 2FA, not yet tested with real users.
+* **§7.3 Future scope** – SMS/WhatsApp token alerts, ABDM/ABHA integration, multi-branch, PostgreSQL
+  (see `docs/PILOT_PLAN.md`).

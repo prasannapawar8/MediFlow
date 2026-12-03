@@ -1,7 +1,8 @@
 /**
  * AI Prediction — try the waiting-time model with your own inputs.
  * Inputs (range + number pairs, kept in sync) · fill from a live queue · debounced auto-predict ·
- * result panel · "what-if" line chart (queue size 0–40) · model card from GET /model/info.
+ * result panel · "what-if" line chart (queue size 0–40) · real-world accuracy card (GET /model/info
+ * `live`: printed estimate vs actual wait of called patients) · model card from GET /model/info.
  */
 import { html, formatMinutes, formatDate, formatTime, debounce, plural, $ } from '../core/utils.js';
 import { api } from '../core/api.js';
@@ -120,6 +121,10 @@ function layout(values) {
       </div>
     </div>
 
+    <section class="card predict-live" aria-labelledby="predict-live-title" data-live-card>
+      <div data-live>${skeleton(3, { height: 14 })}</div>
+    </section>
+
     <section class="card predict-model" aria-labelledby="predict-model-title">
       <div data-model>${skeleton(4, { height: 14 })}</div>
     </section>
@@ -175,6 +180,59 @@ function resultHtml({ res, values, ranges, perDoctor, heuristicMode, swap = fals
   </div>`;
 }
 
+/** Real visits the model was retrained with (0 = synthetic data only). Optional field. */
+const realSamples = (info) => Number(info?.real_samples) || 0;
+
+/**
+ * Real-world accuracy from GET /model/info → live: the estimate printed on each token compared
+ * with the patient's actual wait (called_at − registered_at), last `window_days` days.
+ */
+function liveHtml(info) {
+  const live = info?.live;
+  const head = (extra = '') => html`<div class="section-header">
+      <div class="section-heading">
+        <h2 class="section-title" id="predict-live-title">${icon('activity', { size: 18 })}Real-world accuracy</h2>
+        <p class="section-sub">Printed estimates compared with real waits at this hospital</p>
+      </div>
+      ${extra}
+    </div>`;
+  const days = live?.window_days || 30;
+  const samples = Number(live?.samples) || 0;
+
+  if (!live || !samples || live.mae_min == null) {
+    return html`${head()}
+      ${emptyState({
+        icon: 'hourglass',
+        title: 'No real visits measured yet',
+        text: `This appears after patients are called. Each wait printed on a token is compared with how long the patient actually waited, over the last ${days} days.`,
+        compact: true,
+      })}`;
+  }
+
+  const mae = Number(live.mae_min);
+  const testMae = info?.metrics?.mae;
+  const few = samples < 30;
+  return html`${head(badge(`${plural(samples, 'real visit')}`, 'primary', 'users'))}
+    <div class="predict-live-body">
+      <div class="predict-live-figure">
+        <p class="predict-live-value num"><span data-count="${mae}" data-decimals="1">${mae.toFixed(1)}</span><small>min</small></p>
+        <p class="predict-live-caption">Mean absolute error</p>
+      </div>
+      <div class="predict-live-text">
+        <p class="predict-live-headline">MAE ${mae.toFixed(1)} min across ${plural(samples, 'real visit')} (last ${days} days)</p>
+        <p class="predict-live-explain">
+          On average, the wait printed on a patient’s token was off by about ${mae.toFixed(1)} minutes from when they were actually called.
+          This is measured on this hospital’s own patients, so it is the number to judge the estimates by.
+        </p>
+        <ul class="predict-live-facts">
+          ${testMae != null ? html`<li>${icon('cpu', { size: 13 })}Test-set MAE on ${realSamples(info) ? 'the training data' : 'synthetic data'}: <span class="num">${Number(testMae).toFixed(1)} min</span></li>` : ''}
+          <li>${icon('clock', { size: 13 })}Only patients who have been called count. Emergencies and walk-outs can make waits differ from the estimate.</li>
+          ${few ? html`<li class="is-warn">${icon('alert-triangle', { size: 13 })}Still a small sample: the figure will settle as more patients are seen.</li>` : ''}
+        </ul>
+      </div>
+    </div>`;
+}
+
 function modelHtml(info) {
   if (!info || !info.loaded) {
     return html`<div class="section-header"><div class="section-heading"><h2 class="section-title" id="predict-model-title">${icon('cpu', { size: 18 })}About the model</h2></div></div>
@@ -212,9 +270,11 @@ function modelHtml(info) {
   return html`<div class="section-header">
       <div class="section-heading">
         <h2 class="section-title" id="predict-model-title">${icon('cpu', { size: 18 })}About the model</h2>
-        <p class="section-sub">${info.model}${info.n_estimators ? `, ${info.n_estimators} trees` : ''}, trained on the <span class="mono">${info.dataset || 'unknown'}</span> dataset</p>
+        <p class="section-sub">${info.model}${info.n_estimators ? `, ${info.n_estimators} trees` : ''}, trained on the <span class="mono">${info.dataset || 'unknown'}</span> dataset${realSamples(info) ? html`, including ${plural(realSamples(info), 'real visit')} from this hospital` : ''}</p>
       </div>
-      ${badge('Synthetic training data', 'neutral', 'info')}
+      ${realSamples(info)
+        ? badge(`Retrained with ${plural(realSamples(info), 'real visit')}`, 'done', 'check')
+        : badge('Synthetic training data', 'neutral', 'info')}
     </div>
     <div class="predict-model-grid">
       <dl class="predict-tiles">
@@ -244,8 +304,12 @@ function modelHtml(info) {
       ${icon('alert-circle', { size: 18 })}
       <div>
         <strong>Read these numbers with care.</strong>
-        The model learned from ${info.n_samples ?? 'a few hundred'} simulated queue scenarios, not real hospital records.
-        The metrics show that the training pipeline works; they don’t measure how accurate it would be at a real hospital.
+        ${realSamples(info)
+          ? html`The model learned from simulated queue scenarios plus ${plural(realSamples(info), 'real visit')} recorded here.
+            The test-set metrics mix both, so the real-world accuracy card above is the better guide to how it performs at this hospital.`
+          : html`The model learned from ${info.n_samples ?? 'a few hundred'} simulated queue scenarios, not real hospital records.
+            The metrics show that the training pipeline works; they don’t measure how accurate it would be at a real hospital.
+            The real-world accuracy card above tracks that once patients are seen.`}
         ${info.note && html`<span class="predict-honest-src">${info.note}</span>`}
       </div>
     </div>`;
@@ -266,6 +330,7 @@ export default {
     const resultEl = $('[data-result]', el);
     const chartEl = $('[data-chart]', el);
     const modelEl = $('[data-model]', el);
+    const liveEl = $('[data-live]', el);
     const predictBtn = $('[data-predict]', el);
     const deptSel = $('[data-dept]', el);
     const fillStatus = $('[data-fill-status]', el);
@@ -514,12 +579,14 @@ export default {
 
     async function loadModel() {
       modelEl.innerHTML = skeleton(4, { height: 14 });
+      liveEl.innerHTML = skeleton(3, { height: 14 });
       try {
         const info = await api.modelInfo();
         if (!ctx.isActive()) return;
         ranges = info?.loaded ? info.feature_ranges || null : null;
         perDoctor = info?.loaded ? info.max_queue_per_doctor || null : null;
         modelEl.innerHTML = modelHtml(info);
+        liveEl.innerHTML = liveHtml(info);
         if (!modelShown) revealModel();
         modelShown = true;
         paintTrainBands();
@@ -527,6 +594,8 @@ export default {
       } catch (err) {
         if (!ctx.isActive()) return;
         modelEl.innerHTML = errorState({ title: 'Couldn’t load model details', message: err.message });
+        liveEl.innerHTML = errorState({ title: 'Couldn’t load real-world accuracy', message: err.message });
+        $('[data-action="retry"]', liveEl)?.addEventListener('click', loadModel);
         $('[data-action="retry"]', modelEl)?.addEventListener('click', loadModel);
       }
     }

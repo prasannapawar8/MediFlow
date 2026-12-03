@@ -31,9 +31,42 @@ python train_model.py    # generate data, train, evaluate, save model + metadata
 python evaluate.py       # write the figures to reports/
 ```
 
-`train_model.py` options are `--samples 600 --seed 42 --test-size 0.25 --trees 100 --from-csv`.
+`evaluate.py` needs matplotlib, which is a development dependency (`backend/requirements-dev.txt`);
+it is not installed in the Docker image, which only loads the saved model.
+
+`train_model.py` options are `--samples 600 --seed 42 --test-size 0.25 --trees 100 --from-csv`
+(plus `--db PATH --min-real 50`, below).
 Paths are resolved from the script's own location, so the scripts run from any folder. The
 same seed always gives the same data, split and model.
+
+## Retraining on real hospital data (`--db`)
+
+Every registration stores the estimate printed on the ticket together with the four model inputs
+used for it (`est_queue_size`, `est_avg_service_time`, `est_hour`, `est_doctors_available` in the
+`patients` table). Once a patient is called, the real wait is known (`called_at − registered_at`),
+so each called patient becomes one real training row: features = the stored inputs, target = the
+actual wait. The dashboard already compares the two live (`GET /api/model/info` → `live`, last
+30 days).
+
+```bash
+# Copy the database first (Admin → Download backup), then:
+python train_model.py --db path/to/mediflow-backup.db             # needs ≥ 50 real visits
+python train_model.py --db path/to/mediflow-backup.db --min-real 200
+python evaluate.py
+```
+
+* The database is opened read-only. Rows with a negative or > 360 min wait are dropped.
+* With fewer than `--min-real` usable visits (default 50) the script stops and leaves the model
+  untouched.
+* Otherwise the model trains on **all synthetic rows + 75 % of the real rows**. The other 25 % of
+  the real rows are the test set, so MAE / RMSE / R² describe **real visits only**. The CV figure
+  is still on the (mostly synthetic) training set.
+* `model_meta.json` records `"dataset": "synthetic-queueing-v2 + 137 hospital visits"` and
+  `"real_samples": 137`, and the dashboard shows that label. The real rows (inputs + wait, no
+  personal data) are written to `data/hospital_visits.csv` so `evaluate.py` rebuilds the same
+  split.
+* Restart the backend to load the new model. Without `--db` nothing changes: the committed model
+  (MAE 10.25 / R² 0.938 on synthetic data) is reproduced exactly.
 
 ## Dataset (`synthetic-queueing-v2`)
 

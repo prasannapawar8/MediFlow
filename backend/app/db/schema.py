@@ -29,8 +29,18 @@ COLUMNS: dict[str, tuple[tuple[str, str], ...]] = {
         ("called_at", "TEXT"),
         ("started_at", "TEXT"),
         ("completed_at", "TEXT"),
-        ("payment_id", "TEXT"),
+        ("payment_id", "TEXT"),  # receipt number RCPT-YYYYMMDD-NNNN
         ("amount_paid", "INTEGER"),
+        ("payment_method", "TEXT"),
+        ("payment_ref", "TEXT"),
+        ("paid_at", "TEXT"),
+        # Estimate printed on the ticket and the model inputs behind it (live accuracy, retraining).
+        ("estimate_at_registration_min", "REAL"),
+        ("estimate_source_at_registration", "TEXT"),
+        ("est_queue_size", "INTEGER"),
+        ("est_avg_service_time", "REAL"),
+        ("est_hour", "INTEGER"),
+        ("est_doctors_available", "INTEGER"),
     ),
     "doctors": (
         ("name", "TEXT NOT NULL DEFAULT ''"),
@@ -50,13 +60,49 @@ COLUMNS: dict[str, tuple[tuple[str, str], ...]] = {
         ("fee", "INTEGER"),
         ("payment_id", "TEXT"),
         ("amount_paid", "INTEGER"),
+        ("payment_method", "TEXT"),
+        ("payment_ref", "TEXT"),
+        ("paid_at", "TEXT"),
         ("created_at", "TEXT"),
+    ),
+    # Razorpay orders created by this server; an order can pay for one thing, once.
+    "payment_orders": (
+        ("order_id", "TEXT NOT NULL DEFAULT ''"),
+        ("purpose", "TEXT NOT NULL DEFAULT ''"),
+        ("ref", "TEXT NOT NULL DEFAULT ''"),
+        ("amount", "INTEGER NOT NULL DEFAULT 0"),
+        ("created_at", "TEXT"),
+        ("used_at", "TEXT"),
     ),
     "activity_log": (
         ("type", "TEXT NOT NULL DEFAULT ''"),
         ("message", "TEXT NOT NULL DEFAULT ''"),
         ("token", "TEXT"),
         ("created_at", "TEXT"),
+        ("actor", "TEXT"),  # full name of the signed-in user; NULL for system / signup events
+    ),
+    "users": (
+        ("username", "TEXT NOT NULL DEFAULT ''"),  # stored lower-case; unique index below
+        ("full_name", "TEXT NOT NULL DEFAULT ''"),
+        ("password_hash", "TEXT NOT NULL DEFAULT ''"),
+        ("role", "TEXT NOT NULL DEFAULT 'reception'"),
+        ("department", "TEXT"),
+        ("status", "TEXT NOT NULL DEFAULT 'pending'"),
+        ("must_change_password", "INTEGER NOT NULL DEFAULT 0"),
+        ("created_at", "TEXT"),
+        ("last_login_at", "TEXT"),
+    ),
+    # Server-side sessions: only the SHA-256 of the cookie token is stored.
+    "sessions": (
+        ("token_hash", "TEXT NOT NULL DEFAULT ''"),
+        ("user_id", "INTEGER REFERENCES users(id)"),
+        ("created_at", "TEXT"),
+        ("expires_at", "TEXT"),
+    ),
+    # Admin-editable settings that override the environment defaults (hospital_name, allow_signup).
+    "app_settings": (
+        ("key", "TEXT NOT NULL DEFAULT ''"),
+        ("value", "TEXT"),
     ),
 }
 
@@ -64,8 +110,16 @@ INDEXES = (
     "CREATE INDEX IF NOT EXISTS idx_patients_department_status ON patients(department, status)",
     "CREATE INDEX IF NOT EXISTS idx_patients_token ON patients(token)",
     "CREATE INDEX IF NOT EXISTS idx_patients_registered_at ON patients(registered_at)",
+    "CREATE INDEX IF NOT EXISTS idx_patients_called_at ON patients(called_at)",
+    "CREATE INDEX IF NOT EXISTS idx_patients_paid_at ON patients(paid_at)",
     "CREATE INDEX IF NOT EXISTS idx_appointments_date ON appointments(date)",
+    "CREATE INDEX IF NOT EXISTS idx_appointments_paid_at ON appointments(paid_at)",
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_payment_orders_order_id ON payment_orders(order_id)",
     "CREATE INDEX IF NOT EXISTS idx_doctors_department ON doctors(department)",
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username ON users(username)",
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_sessions_token_hash ON sessions(token_hash)",
+    "CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON sessions(user_id)",
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_app_settings_key ON app_settings(key)",
 )
 
 

@@ -30,6 +30,14 @@ class FeatureRange(BaseModel):
     max: float
 
 
+class LiveAccuracy(BaseModel):
+    """Ticket estimate vs real wait (called_at − registered_at) over a rolling window."""
+
+    samples: int
+    mae_min: float | None
+    window_days: int
+
+
 class ModelInfo(BaseModel):
     loaded: bool
     model: str | None = None
@@ -44,4 +52,6 @@ class ModelInfo(BaseModel):
     feature_ranges: dict[str, FeatureRange] | None = None
     max_queue_per_doctor: int | None = None
     load_rule: str | None = None
+    real_samples: int | None = None  # hospital visits in the training data (train_model.py --db)
+    live: LiveAccuracy | None = None
     note: str | None = None

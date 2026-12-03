@@ -1,0 +1,53 @@
+# Keep the build context small and free of data/secrets.
+.git
+.gitignore
+.gitattributes
+.github
+.vscode
+.idea
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
+scratch/
+tmp/
+
+# Secrets / local config
+.env
+.env.*
+!.env.example
+
+# Python caches and virtualenvs
+**/__pycache__
+**/*.py[cod]
+**/.pytest_cache
+.venv
+venv
+*.egg-info
+
+# Runtime data (never bake a hospital database into an image)
+backend/data
+*.db
+*.db-wal
+*.db-shm
+*.sqlite3
+backups/
+
+# Not needed at runtime
+backend/tests
+backend/pytest.ini
+backend/requirements-dev.txt
+ml/data
+ml/reports
+ml/evaluate.py
+docs
+deploy
+README.md
+frontend/README-FRONTEND.md
+LICENSE
+run.ps1
+run.sh
+docker-compose*.yml
+render.yaml
+Dockerfile
+.dockerignore

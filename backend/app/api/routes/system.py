@@ -4,11 +4,11 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query
 
-from app.api.deps import DbConn, Predictor
+from app.api.deps import AppSettings, DbConn, Predictor
 from app.core.constants import APP_VERSION
 from app.schemas.prediction import ModelInfo
-from app.schemas.system import ActivityEntry, DepartmentInfo, Health, Stats
-from app.services import activity_service, queue_service, stats_service
+from app.schemas.system import ActivityEntry, AppConfig, DepartmentInfo, Health, Stats
+from app.services import activity_service, queue_service, settings_service, stats_service
 from app.services.common import now_iso
 
 router = APIRouter(tags=["system"])
@@ -22,6 +22,11 @@ def health(predictor: Predictor) -> dict:
         "model_loaded": predictor.loaded,
         "server_time": now_iso(),
     }
+
+
+@router.get("/config", response_model=AppConfig)
+def config(conn: DbConn, settings: AppSettings) -> dict:
+    return settings_service.public_config(conn, settings)
 
 
 @router.get("/departments", response_model=list[DepartmentInfo])
@@ -40,5 +45,5 @@ def activity(conn: DbConn, limit: Annotated[int, Query(ge=1, le=100)] = 20) -> l
 
 
 @router.get("/model/info", response_model=ModelInfo)
-def model_info(predictor: Predictor) -> dict:
-    return predictor.info()
+def model_info(conn: DbConn, predictor: Predictor) -> dict:
+    return {**predictor.info(), "live": stats_service.live_accuracy(conn)}

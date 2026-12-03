@@ -1,0 +1,42 @@
+# Production overlay: Caddy in front of MediFlow with automatic HTTPS (Let's Encrypt).
+#
+# Requirements: a domain whose DNS A/AAAA record points at this server, ports 80 + 443 open.
+# Set DOMAIN in .env, then from the repo root:
+#
+#   docker compose -f docker-compose.yml -f deploy/docker-compose.prod.yml up -d --build
+
+services:
+  app:
+    environment:
+      MEDIFLOW_COOKIE_SECURE: "true"
+      FORWARDED_ALLOW_IPS: "*"   # only Caddy can reach the app, so trust its X-Forwarded-For
+    # Not reachable from outside: only Caddy talks to the app, over the compose network.
+    ports: !reset []
+    expose:
+      - "8000"
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: mediflow-caddy
+    restart: unless-stopped
+    depends_on:
+      - app
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"   # HTTP/3
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN in .env, e.g. DOMAIN=mediflow.example.org}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro   # paths are relative to the first -f file (repo root)
+      - caddy-data:/data        # certificates — keep this volume
+      - caddy-config:/config
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+volumes:
+  caddy-data:
+  caddy-config:

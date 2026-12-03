@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from app.core.config import Settings
 from app.core.constants import APP_VERSION, DEPARTMENTS
 from app.main import create_app
-from tests.conftest import RegisterFn
+from tests.conftest import RegisterFn, sign_in
 
 ISO_SECONDS = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$")
 
@@ -64,9 +64,9 @@ def test_stats_empty(client: TestClient) -> None:
 
 
 def test_stats(client: TestClient, register: RegisterFn, db: sqlite3.Connection) -> None:
-    first = register(amount_paid=600)
-    register(department="ENT", amount_paid=450)
-    register(department="ENT", amount_paid=None, payment_id=None)
+    first = register()
+    register(department="ENT")
+    register(department="ENT", payment=None)
     client.post("/api/queue/Cardiology/call-next")
     client.post(f"/api/patients/{first['token']}/start")
 
@@ -115,6 +115,7 @@ def test_model_info(client: TestClient) -> None:
     assert body["metrics"]["r2"] == 0.9
     assert len(body["feature_importance"]) == 4
     assert body["feature_ranges"]["queue_size"] == {"min": 0, "max": 40}
+    assert body["live"] == {"samples": 0, "mae_min": None, "window_days": 30}
 
 
 def test_model_info_not_loaded(no_model_client: TestClient) -> None:
@@ -122,6 +123,35 @@ def test_model_info_not_loaded(no_model_client: TestClient) -> None:
     assert body["loaded"] is False
     assert body["model"] is None
     assert body["metrics"] is None
+    assert body["live"]["samples"] == 0
+
+
+def test_model_info_live_accuracy(
+    client: TestClient, register: RegisterFn, db: sqlite3.Connection
+) -> None:
+    """Ticket estimate vs real wait, for patients called in the last 30 days."""
+    for _ in range(4):
+        register()
+    for _ in range(3):
+        client.post("/api/queue/Cardiology/call-next")
+
+    def backdate(patient_id: int, estimate: float, waited_min: int, days_ago: int = 0) -> None:
+        called = datetime.now().replace(microsecond=0) - timedelta(days=days_ago)
+        db.execute(
+            "UPDATE patients SET estimate_at_registration_min = ?, registered_at = ?, "
+            "called_at = ? WHERE id = ?",
+            (estimate, (called - timedelta(minutes=waited_min)).isoformat(),
+             called.isoformat(), patient_id),
+        )
+
+    backdate(1, estimate=30.0, waited_min=20)  # error 10
+    backdate(2, estimate=10.0, waited_min=15)  # error 5
+    backdate(3, estimate=50.0, waited_min=10, days_ago=31)  # outside the window
+    # Patient 4 is still waiting: no actual wait yet.
+
+    assert client.get("/api/model/info").json()["live"] == {
+        "samples": 2, "mae_min": 7.5, "window_days": 30,
+    }
 
 
 def test_cors_allows_configured_origin(client: TestClient) -> None:
@@ -162,6 +192,7 @@ def test_old_schema_is_migrated(settings: Settings) -> None:
     conn.close()
 
     with TestClient(create_app(settings)) as c:
+        sign_in(c, settings.db_path)
         old = c.get("/api/patients/T001").json()
         assert old["priority"] == "Normal"
         assert old["called_at"] is None

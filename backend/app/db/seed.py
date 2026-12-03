@@ -3,26 +3,46 @@
 Usage (from backend/):
     python -m app.db.seed                 create/migrate the database, seed default doctors
     python -m app.db.seed --demo          also add a realistic demo day (patients, appointments)
+                                          and the demo accounts (admin, reception, doctor)
     python -m app.db.seed --demo --reset  delete the database first
 """
 
 from __future__ import annotations
 
 import argparse
+import logging
 import secrets
 import sqlite3
 import sys
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from app.core.config import get_settings
-from app.core.constants import DEFAULT_DOCTORS, DEPARTMENTS_BY_NAME, Priority
-from app.db.connection import connect
+from app.core.config import Settings, get_settings
+from app.core.constants import (
+    DEFAULT_DOCTORS,
+    DEMO_ACCOUNTS,
+    PaymentMethod,
+    Priority,
+    UserStatus,
+)
+from app.core.security import hash_password
+from app.db.connection import connect, transaction
 from app.schemas.appointment import AppointmentCreate
+from app.schemas.common import CounterPayment
 from app.schemas.patient import PatientCreate
-from app.services import appointment_service, doctor_service, patient_service, queue_service
+from app.services import (
+    appointment_service,
+    auth_service,
+    doctor_service,
+    patient_service,
+    queue_service,
+    user_service,
+)
 from app.services.common import clock_at
 from app.services.prediction_service import WaitTimePredictor
+
+
+logger = logging.getLogger("mediflow.seed")
 
 
 def seed_default_doctors(conn: sqlite3.Connection) -> int:
@@ -74,13 +94,18 @@ def _demo_window(current: datetime) -> tuple[datetime, datetime]:
     return start, end
 
 
-def _payment_id(moment: datetime) -> str:
-    return f"DEMO_{int(moment.timestamp())}_{secrets.token_hex(2)}"
+def _demo_payment(method: str) -> CounterPayment:
+    """A desk payment; UPI payments carry a UTR reference like real ones."""
+    reference = f"UTR {secrets.randbelow(10**12):012d}" if method == PaymentMethod.UPI else None
+    return CounterPayment(method=method, reference=reference)
 
 
-def seed_demo(conn: sqlite3.Connection) -> None:
-    """Simulate a morning at the front desk through the service layer."""
-    predictor = WaitTimePredictor()  # estimates are not stored, so no model is needed here
+def seed_demo(conn: sqlite3.Connection, predictor: WaitTimePredictor) -> None:
+    """Simulate a morning at the front desk through the service layer.
+
+    Registrations store the ticket estimate (model if ``predictor`` has one, else the heuristic),
+    so the live-accuracy card has real numbers for the patients who were called.
+    """
     start, end = _demo_window(datetime.now().replace(microsecond=0))
     step = (end - timedelta(minutes=10) - start) / len(DEMO_PATIENTS)
 
@@ -106,8 +131,7 @@ def seed_demo(conn: sqlite3.Connection) -> None:
                 patient_service.register(conn, predictor, PatientCreate(
                     name=name, age=age, gender=gender, mobile=f"98{secrets.randbelow(10**8):08d}",
                     place=place, department=department, priority=priority,
-                    payment_id=_payment_id(moment),
-                    amount_paid=DEPARTMENTS_BY_NAME[department].consultation_fee,
+                    payment=_demo_payment(PaymentMethod.COUNTER[index % 3]),  # cash/UPI/card
                 ))
             elif action == "call":
                 tokens[index] = queue_service.call_next(conn, department)["token"]
@@ -119,19 +143,52 @@ def seed_demo(conn: sqlite3.Connection) -> None:
     today = end.date()
     tomorrow = today + timedelta(days=1)
     appointments = (
-        ("Karan Malhotra", "Cardiology", today, "15:30", "Follow-up after ECG", True),
-        ("Divya Sharma", "Orthopedics", today, "17:00", "Knee pain review", False),
-        ("Manoj Gaikwad", "General Medicine", tomorrow, "10:30", "Fever and cough", False),
-        ("Ritu Agarwal", "Neurology", tomorrow, "11:00", "Migraine consultation", True),
+        ("Karan Malhotra", "Cardiology", today, "15:30", "Follow-up after ECG", PaymentMethod.CARD),
+        ("Divya Sharma", "Orthopedics", today, "17:00", "Knee pain review", None),
+        ("Manoj Gaikwad", "General Medicine", tomorrow, "10:30", "Fever and cough", None),
+        ("Ritu Agarwal", "Neurology", tomorrow, "11:00", "Migraine review", PaymentMethod.UPI),
     )
     with clock_at(end):
-        for patient_name, department, date, time, reason, paid in appointments:
+        for patient_name, department, date, time, reason, method in appointments:
             appointment_service.create_appointment(conn, AppointmentCreate(
                 patient_name=patient_name, mobile=f"97{secrets.randbelow(10**8):08d}",
                 department=department, date=date, time=time, reason=reason,
-                payment_id=_payment_id(end) if paid else None,
-                amount_paid=DEPARTMENTS_BY_NAME[department].appointment_fee if paid else None,
+                payment=_demo_payment(method) if method else None,
             ))
+
+
+def create_demo_accounts(conn: sqlite3.Connection) -> int:
+    """Add the demo accounts that do not exist yet. Returns accounts created."""
+    created = 0
+    for username, password, full_name, role, department in DEMO_ACCOUNTS:
+        if conn.execute("SELECT 1 FROM users WHERE username = ?", (username,)).fetchone():
+            continue
+        password_hash = hash_password(password)
+        with transaction(conn):
+            user_service.insert_user(
+                conn, username=username, full_name=full_name, password_hash=password_hash,
+                role=role, department=department, status=UserStatus.ACTIVE,
+                must_change_password=False,
+            )
+        created += 1
+    return created
+
+
+def bootstrap(settings: Settings, predictor: WaitTimePredictor) -> None:
+    """Startup data. ``DEMO_MODE`` on an empty database: demo day + demo accounts. Then, if there
+    are still no users and ``MEDIFLOW_ADMIN_PASSWORD`` is set, create that admin (skips setup)."""
+    conn = connect(settings.db_path)
+    try:
+        empty = not user_service.count_users(conn) and not conn.execute(
+            "SELECT COUNT(*) FROM patients"
+        ).fetchone()[0]
+        if settings.demo_mode and empty:
+            seed_demo(conn, predictor)
+            create_demo_accounts(conn)
+            logger.warning("DEMO_MODE: demo data and demo accounts with public passwords created")
+        auth_service.ensure_env_admin(conn, settings)
+    finally:
+        conn.close()
 
 
 def _delete_database(db_path: Path) -> None:
@@ -148,7 +205,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--reset", action="store_true", help="delete the database first")
     args = parser.parse_args(argv)
 
-    db_path = get_settings().db_path
+    settings = get_settings()
+    db_path = settings.db_path
     if args.reset:
         _delete_database(db_path)
         print(f"Deleted {db_path}")
@@ -161,8 +219,12 @@ def main(argv: list[str] | None = None) -> int:
             if conn.execute("SELECT COUNT(*) FROM patients").fetchone()[0]:
                 print("Database already has patients; re-run with --reset to load the demo.")
                 return 1
-            seed_demo(conn)
-            print(f"Demo data loaded: {len(DEMO_PATIENTS)} patients, 4 appointments.")
+            seed_demo(conn, WaitTimePredictor.from_files(
+                settings.model_path, settings.model_meta_path
+            ))
+            accounts = create_demo_accounts(conn)
+            print(f"Demo data loaded: {len(DEMO_PATIENTS)} patients, 4 appointments, "
+                  f"{accounts} demo accounts.")
         finally:
             conn.close()
     return 0

@@ -9,27 +9,17 @@
   <meta name="color-scheme" content="light dark">
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 
-  <!-- Apply the saved / preferred theme before first paint (no flash). -->
-  <script>
-    (function () {
-      try {
-        var t = localStorage.getItem('mediflow_theme');
-        if (!t) t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-        document.documentElement.setAttribute('data-theme', t);
-        if (location.hash.indexOf('#/display') === 0) document.documentElement.classList.add('boot-display');
-      } catch (e) {}
-    })();
-  </script>
+  <!-- Theme before first paint (no flash). A classic file, not inline: CSP is script-src 'self'. -->
+  <script src="js/boot-theme.js"></script>
 
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
-
+  <link rel="stylesheet" href="css/fonts.css">
   <link rel="stylesheet" href="css/tokens.css">
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/layout.css">
   <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/payment.css">
   <link rel="stylesheet" href="css/motion.css">
+  <link rel="stylesheet" href="css/session.css">
   <link rel="stylesheet" href="css/views.css">
   <link rel="stylesheet" href="css/views/dashboard.css">
   <link rel="stylesheet" href="css/views/register.css">
@@ -39,6 +29,8 @@
   <link rel="stylesheet" href="css/views/doctors.css">
   <link rel="stylesheet" href="css/views/departments.css">
   <link rel="stylesheet" href="css/views/display.css">
+  <link rel="stylesheet" href="css/views/auth.css">
+  <link rel="stylesheet" href="css/views/staff.css">
 
   <script type="module" src="js/main.js"></script>
 </head>
@@ -66,7 +58,7 @@
         </svg>
         <span class="brand-text">
           <span class="brand-name">MediFlow</span>
-          <span class="brand-caption">Hospital Intelligence</span>
+          <span class="brand-caption" id="brand-caption">Hospital front desk</span>
         </span>
       </a>
 
@@ -101,6 +93,10 @@
             <li><a class="nav-link" href="#/departments" data-route="departments">
               <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="16" height="20" x="4" y="2" rx="2"/><path d="M9 22v-4h6v4"/><path d="M8 6h.01"/><path d="M16 6h.01"/><path d="M12 6h.01"/><path d="M12 10h.01"/><path d="M12 14h.01"/><path d="M16 10h.01"/><path d="M16 14h.01"/><path d="M8 10h.01"/><path d="M8 14h.01"/></svg>
               <span>Departments</span></a></li>
+            <li><a class="nav-link" href="#/staff" data-route="staff">
+              <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 21a8 8 0 0 1 10.43-7.62"/><circle cx="10" cy="8" r="5"/><circle cx="18" cy="18" r="3"/><path d="m19.5 14.3-.4.9"/><path d="m16.9 20.8-.4.9"/><path d="m21.7 19.5-.9-.4"/><path d="m15.2 16.9-.9-.4"/><path d="m21.7 16.5-.9.4"/><path d="m15.2 19.1-.9.4"/><path d="m19.5 21.7-.4-.9"/><path d="m16.9 15.2-.4-.9"/></svg>
+              <span>Staff &amp; settings</span>
+              <span class="nav-badge" id="nav-staff-badge" hidden></span></a></li>
           </ul>
         </div>
 
@@ -117,11 +113,12 @@
       </nav>
 
       <div class="sidebar-footer">
+        <div class="account" id="account-slot" hidden></div>
         <p class="sidebar-hint">
           <kbd class="kbd">/</kbd>
           <span>Find a patient by token</span>
         </p>
-        <p class="sidebar-version">MediFlow v3.0</p>
+        <p class="sidebar-version" id="app-version">MediFlow</p>
       </div>
     </aside>
     <div class="sidebar-scrim" id="sidebar-scrim" aria-hidden="true"></div>

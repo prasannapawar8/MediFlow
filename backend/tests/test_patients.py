@@ -1,9 +1,14 @@
 from __future__ import annotations
 
+import re
+import sqlite3
+
 import pytest
 from fastapi.testclient import TestClient
 
 from tests.conftest import RegisterFn, patient_payload
+
+RECEIPT = re.compile(r"^RCPT-\d{8}-\d{4}$")
 
 
 def test_register_valid_patient_returns_token(client: TestClient) -> None:
@@ -15,6 +20,10 @@ def test_register_valid_patient_returns_token(client: TestClient) -> None:
     assert body["status"] == "Waiting"
     assert body["priority"] == "Normal"
     assert body["amount_paid"] == 600
+    assert body["payment_method"] == "cash"
+    assert body["payment_ref"] is None
+    assert RECEIPT.match(body["payment_id"])
+    assert body["paid_at"] is not None
     assert body["queue_position"] == 1
     assert body["estimate_source"] == "model"
     assert body["estimated_wait_min"] >= 0
@@ -36,7 +45,9 @@ def test_tokens_are_sequential(register: RegisterFn) -> None:
         ("name", " A "),
         ("place", "P"),
         ("priority", "Urgent"),
-        ("amount_paid", -5),
+        ("payment", {"method": "cheque"}),
+        ("payment", {"method": "upi", "reference": "x" * 65}),
+        ("payment", {"method": "online", "razorpay_order_id": "order_1"}),
     ],
 )
 def test_register_validation_errors(client: TestClient, field: str, value: object) -> None:
@@ -116,24 +127,71 @@ def test_list_patients_bad_filters(client: TestClient) -> None:
     assert client.get("/api/patients", params={"limit": 501}).status_code == 422
 
 
+def test_register_without_payment_is_unpaid(register: RegisterFn) -> None:
+    patient = register(payment=None)
+    assert patient["payment_id"] is None
+    assert patient["amount_paid"] is None
+    assert patient["payment_method"] is None
+    assert patient["paid_at"] is None
+
+
+def test_server_decides_amount(register: RegisterFn) -> None:
+    """A client-sent amount is ignored: the department fee is charged."""
+    patient = register(department="Neurology", payment={"method": "card", "amount": 1})
+    assert patient["amount_paid"] == 700
+    assert register(department="ENT", amount_paid=1)["amount_paid"] == 450
+
+
 def test_confirm_payment(client: TestClient, register: RegisterFn) -> None:
-    register(payment_id=None, amount_paid=None)
+    register(payment=None)
     response = client.post(
-        "/api/patients/t001/confirm-payment", json={"payment_id": "pay_xyz", "amount": 600}
+        "/api/patients/t001/confirm-payment",
+        json={"method": "upi", "reference": "  UTR 4021 9988 7711 ", "amount": 5},
     )
     assert response.status_code == 200
     body = response.json()
-    assert body["payment_id"] == "pay_xyz"
+    assert RECEIPT.match(body["payment_id"])
     assert body["amount_paid"] == 600
+    assert body["payment_method"] == "upi"
+    assert body["payment_ref"] == "UTR 4021 9988 7711"
     assert body["queue_position"] == 1
-    assert client.get("/api/activity").json()[0]["type"] == "payment_confirmed"
+    entry = client.get("/api/activity").json()[0]
+    assert entry["type"] == "payment_confirmed"
+    assert body["payment_id"] in entry["message"]
+
+
+def test_confirm_payment_twice_409(client: TestClient, register: RegisterFn) -> None:
+    patient = register()
+    response = client.post(
+        f"/api/patients/{patient['token']}/confirm-payment", json={"method": "cash"}
+    )
+    assert response.status_code == 409
+    assert response.json()["detail"] == "Already paid"
+    current = client.get(f"/api/patients/{patient['token']}").json()
+    assert current["payment_id"] == patient["payment_id"]
 
 
 def test_confirm_payment_errors(client: TestClient) -> None:
-    payment = {"payment_id": "pay_xyz", "amount": 600}
+    payment = {"method": "cash"}
     assert client.post("/api/patients/T404/confirm-payment", json=payment).status_code == 404
-    bad = {"payment_id": "pay_xyz", "amount": -1}
-    assert client.post("/api/patients/T001/confirm-payment", json=bad).status_code == 422
+    old_shape = {"payment_id": "pay_xyz", "amount": 600}
+    assert client.post("/api/patients/T001/confirm-payment", json=old_shape).status_code == 422
+
+
+def test_estimate_snapshot_stored(register: RegisterFn, db: sqlite3.Connection) -> None:
+    register()
+    patient = register()
+    assert patient["estimate_at_registration_min"] == patient["estimated_wait_min"]
+    row = db.execute(
+        "SELECT estimate_source_at_registration, est_queue_size, est_avg_service_time, est_hour, "
+        "est_doctors_available FROM patients WHERE id = ?",
+        (patient["id"],),
+    ).fetchone()
+    assert row["estimate_source_at_registration"] == "model"
+    assert row["est_queue_size"] == 2
+    assert row["est_avg_service_time"] == 20
+    assert 0 <= row["est_hour"] <= 23
+    assert row["est_doctors_available"] == 2
 
 
 def test_complete_before_start_409(client: TestClient, register: RegisterFn) -> None:

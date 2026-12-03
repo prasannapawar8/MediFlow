@@ -2,10 +2,10 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
-from app.api.deps import DbConn, Predictor
+from app.api.deps import AppSettings, DbConn, Predictor
 from app.schemas.patient import Patient
 from app.schemas.queue import DisplayBoard, QueueResponse
-from app.services import queue_service
+from app.services import queue_service, settings_service
 
 router = APIRouter(tags=["queue"])
 
@@ -21,5 +21,8 @@ def call_next(department: str, conn: DbConn) -> dict:
 
 
 @router.get("/display", response_model=DisplayBoard)
-def display(conn: DbConn, predictor: Predictor) -> dict:
-    return queue_service.display_board(conn, predictor)
+def display(conn: DbConn, predictor: Predictor, settings: AppSettings) -> dict:
+    return {
+        **queue_service.display_board(conn, predictor),
+        "hospital_name": settings_service.hospital_name(conn, settings),
+    }

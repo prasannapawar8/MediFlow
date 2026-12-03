@@ -4,9 +4,10 @@
  */
 import { html, inr, formatTime, formatDate, todayISO, plural, parseISO, debounce } from '../core/utils.js';
 import { api } from '../core/api.js';
+import { can } from '../core/session.js';
 import { getDepartments, on, emit } from '../core/store.js';
 import { createPoller } from '../core/poller.js';
-import { collectPayment, isDemoMode } from '../core/payment.js';
+import { collectPayment, methodLabel } from '../core/payment.js';
 import { DEPARTMENTS, deptMeta } from '../core/departments.js';
 import { icon } from '../components/icons.js';
 import { toast } from '../components/toast.js';
@@ -50,6 +51,9 @@ function dayWord(iso) {
   return `on ${formatDate(iso)}`;
 }
 
+/** Counter reference or Razorpay payment id of a Payment object, for notices. */
+const refOf = (p) => (p && (p.reference || p.razorpay_payment_id)) || '';
+
 /* ===================================================================== view */
 
 export default {
@@ -69,7 +73,7 @@ export default {
       time: '',
       dayRows: [], // appointments of the form's department + date (for "booked" markers)
       submitted: false,
-      heldPayment: null, // payment collected but booking failed: reused on the next attempt
+      heldPayment: null, // { payment, amount }: money received but booking failed, reused on the next attempt
       list: { date: today, status: 'All', dept: '', rows: null, error: null, seq: 0 },
       highlightId: null,
     };
@@ -78,8 +82,10 @@ export default {
     let listSig = ''; // what the table currently shows; an identical poll result is not re-rendered
     let shownStatus = new Map(); // id → status as last shown, to flash badges that changed
     let lastFee = null; // fee shown before a department change, so the amount tweens
+    /** appointment id → Payment object received at the desk whose confirm-payment failed (retry as-is). */
+    const rowHeld = new Map();
 
-    el.innerHTML = html`<div class="page-grid is-aside-left appt-layout">
+    el.innerHTML = html`<div class="page-grid is-aside-left appt-layout${can('appointments.create') ? '' : ' is-readonly'}">
         <section class="card appt-book" aria-labelledby="appt-book-title">
           <header class="appt-book-head">
             <span class="appt-book-icon" aria-hidden="true">${icon('calendar-plus', { size: 20 })}</span>
@@ -147,12 +153,12 @@ export default {
 
             <div class="appt-submit">
               <button type="submit" class="btn btn-primary btn-lg btn-block" data-mode="pay" data-pay-btn>
-                ${icon('credit-card', { size: 18 })}<span data-pay-label>Pay &amp; Book</span>
+                ${icon('wallet', { size: 18 })}<span data-pay-label>Collect fee &amp; Book</span>
               </button>
               <button type="submit" class="btn btn-secondary btn-block" data-mode="later" data-later-btn>
                 ${icon('clock', { size: 16 })}<span>Book, pay later</span>
               </button>
-              <p class="appt-submit-hint">${icon('info', { size: 13 })}<span>Unpaid bookings stay <strong>Scheduled</strong> until the fee is collected.${isDemoMode() ? ' Demo payments, no money is charged.' : ''}</span></p>
+              <p class="appt-submit-hint">${icon('info', { size: 13 })}<span>Unpaid bookings stay <strong>Scheduled</strong> until the fee is collected. Collect it from the schedule when the patient pays.</span></p>
             </div>
           </form>
         </section>
@@ -313,10 +319,10 @@ export default {
     function renderButtons() {
       const d = deptInfo();
       if (state.heldPayment) {
-        $payLabel.textContent = `Book with ${inr(state.heldPayment.amount)} paid`;
+        $payLabel.textContent = `Book with ${inr(state.heldPayment.amount)} received`;
         $laterBtn.disabled = true;
       } else {
-        $payLabel.textContent = d ? `Pay ${inr(d.appointment_fee)} & Book` : 'Pay & Book';
+        $payLabel.textContent = d ? `Collect ${inr(d.appointment_fee)} & Book` : 'Collect fee & Book';
         $laterBtn.disabled = false;
       }
     }
@@ -327,8 +333,8 @@ export default {
         $notice.innerHTML = html`<div class="notice notice-warning appt-notice" role="status">
             ${icon('wallet', { size: 16 })}
             <div class="appt-notice-body">
-              <p><strong>${inr(p.amount)} received</strong> (<span class="mono">${p.payment_id}</span>) but the appointment is not booked yet.
-              Fix the details and book again; the patient is not charged twice.</p>
+              <p><strong>${inr(p.amount)} received by ${methodLabel(p.payment.method)}</strong>${refOf(p.payment) ? html` (<span class="mono">${refOf(p.payment)}</span>)` : ''} but the appointment is not booked yet.
+              Fix the details and book again; the patient is not asked to pay twice.</p>
               <button type="button" class="btn btn-ghost btn-sm appt-notice-btn" data-action="drop-payment">Discard this payment</button>
             </div>
           </div>`;
@@ -473,31 +479,32 @@ export default {
       setFormBusy(btn, true);
       try {
         let payment = null;
+        let held = null;
         if (mode === 'pay') {
-          payment = state.heldPayment;
+          held = state.heldPayment;
+          payment = held?.payment || null;
           if (!payment) {
             const fee = deptInfo()?.appointment_fee;
+            // Not booked yet, so no appointment id: the sheet offers counter methods only.
             payment = await collectPayment({
+              purpose: 'appointment',
               amount: fee,
-              purpose: `Appointment, ${body.department}`,
               name: body.patient_name,
               mobile: body.mobile,
+              context: { department: body.department },
             });
             if (!ctx.isActive()) return;
             if (!payment) return; // cancelled: keep the form as it is
+            held = { payment, amount: fee };
           }
         }
         try {
-          const appt = await api.appointments.create({
-            ...body,
-            payment_id: payment ? payment.payment_id : null,
-            amount_paid: payment ? payment.amount : null,
-          });
+          const appt = await api.appointments.create({ ...body, payment });
           if (!ctx.isActive()) return;
           await onBooked(appt, !!payment);
         } catch (err) {
           if (!ctx.isActive()) return;
-          if (payment) state.heldPayment = payment;
+          if (payment) state.heldPayment = held;
           const fieldErrs = serverFieldErrors(err);
           if (Object.keys(fieldErrs).length) showErrors(fieldErrs);
           if (state.heldPayment) {
@@ -584,7 +591,7 @@ export default {
       if (!open) return null;
       const slot = html`<span class="appt-act-slot" aria-hidden="true"></span>`;
       return html`<div class="appt-actions">
-          ${a.status === 'Scheduled'
+          ${a.status === 'Scheduled' && can('appointments.pay')
             ? html`<button type="button" class="btn btn-soft btn-sm appt-act-pay" ${busy('pay')} title="Collect ${inr(a.fee)} and confirm">${icon('credit-card', { size: 15 })}<span>Collect</span></button>`
             : slot}
           <button type="button" class="btn btn-ghost btn-sm btn-icon appt-act" ${busy('complete')} aria-label="Mark ${a.patient_name}’s appointment completed" title="Mark completed">${icon('check', { size: 16 })}<span class="appt-act-label">Complete</span></button>
@@ -594,8 +601,12 @@ export default {
 
     function payLine(a) {
       if (a.payment_id && a.amount_paid != null) {
-        return html`<span class="appt-paid is-paid">${icon('check', { size: 12, strokeWidth: 2.5 })}<span class="num">${inr(a.amount_paid)}</span> paid</span>`;
+        const when = a.paid_at ? `Paid ${formatTime(a.paid_at)}, ${formatDate(a.paid_at)}` : 'Paid';
+        const ref = a.payment_ref ? ` · ref ${a.payment_ref}` : '';
+        return html`<span class="appt-paid is-paid" title="${when}${ref}">${icon('check', { size: 12, strokeWidth: 2.5 })}<span class="num">${inr(a.amount_paid)}</span> ${methodLabel(a.payment_method) || 'paid'}</span>
+          <span class="appt-receipt mono" title="Receipt number">${a.payment_id}</span>`;
       }
+      if (rowHeld.has(a.id)) return html`<span class="appt-paid is-due">${icon('alert-triangle', { size: 12 })}<span class="num">${inr(a.fee)}</span> received, not saved</span>`;
       if (a.status === 'Cancelled') return html`<span class="appt-paid"><span class="num">${inr(a.fee)}</span> not charged</span>`;
       if (a.status === 'Completed') return html`<span class="appt-paid is-due"><span class="num">${inr(a.fee)}</span> unpaid</span>`;
       return html`<span class="appt-paid is-due"><span class="num">${inr(a.fee)}</span> due</span>`;
@@ -658,7 +669,7 @@ export default {
       const shown = L.status === 'All' ? L.rows : L.rows.filter((r) => r.status === L.status);
 
       // A poll that returns exactly what is on screen changes nothing (keeps focus/hover, no flicker).
-      const sig = JSON.stringify([L.date, L.dept, L.status, L.rows.map((r) => [r.id, r.status, r.time, r.payment_id, r.amount_paid, r.doctor_name, r.patient_name, r.reason])]);
+      const sig = JSON.stringify([L.date, L.dept, L.status, [...rowHeld.keys()], L.rows.map((r) => [r.id, r.status, r.time, r.payment_id, r.amount_paid, r.payment_method, r.doctor_name, r.patient_name, r.reason])]);
       if (sig === listSig && state.highlightId == null) return;
       listSig = sig;
 
@@ -749,16 +760,44 @@ export default {
       const act = btn.dataset.act;
       try {
         if (act === 'pay') {
-          const pay = await collectPayment({ amount: a.fee, purpose: `Appointment, ${a.department}`, name: a.patient_name, mobile: a.mobile });
+          // A payment received earlier whose save failed is retried as-is (no second collection).
+          let pay = rowHeld.get(a.id) || null;
+          if (!pay) {
+            pay = await collectPayment({
+              purpose: 'appointment',
+              amount: a.fee,
+              name: a.patient_name,
+              mobile: a.mobile,
+              context: { appointment_id: a.id, department: a.department },
+            });
+          }
           if (!pay || !ctx.isActive()) return;
           lock(true);
+          let saved;
           try {
-            await api.appointments.confirmPayment(a.id, { payment_id: pay.payment_id, amount: pay.amount });
+            saved = await api.appointments.confirmPayment(a.id, pay);
+            rowHeld.delete(a.id);
           } catch (err) {
-            toast.error(`${err.message}. Payment ${pay.payment_id} was received, note it before retrying.`, { title: 'Payment not recorded' });
+            if (err.status === 409) {
+              rowHeld.delete(a.id);
+              toast.warning(`${a.patient_name}’s fee was already recorded, so nothing was added. Don’t collect it twice.`, { title: 'Already paid' });
+              emit('data:changed', { source: SOURCE });
+              return;
+            }
+            const rejected = (err.status === 400 && /payment/i.test(err.message)) || (pay.method === 'online' && err.status === 503);
+            if (rejected) rowHeld.delete(a.id);
+            else rowHeld.set(a.id, pay);
+            renderList(); // shows "received, not saved" on the row
+            toast.error(
+              rejected
+                ? `${err.message}. Nothing was recorded.`
+                : `${err.message}. The ${inr(a.fee)} received is kept here: press Collect again to retry without collecting twice.`,
+              { title: 'Payment not recorded' },
+            );
             return;
           }
-          toast.success(`${inr(pay.amount)} received from ${a.patient_name}.`, { title: 'Appointment confirmed' });
+          const receipt = saved?.payment_id ? ` Receipt ${saved.payment_id}.` : '';
+          toast.success(`${inr(saved?.amount_paid ?? a.fee)} by ${methodLabel(saved?.payment_method || pay.method)} from ${a.patient_name}.${receipt}`, { title: 'Appointment confirmed' });
         } else if (act === 'complete') {
           lock(true);
           await api.appointments.setStatus(a.id, 'Completed');
@@ -844,7 +883,8 @@ export default {
 
     $notice.addEventListener('click', (e) => {
       if (e.target.closest('[data-action="drop-payment"]')) {
-        toast.warning(`Payment ${state.heldPayment?.payment_id} was discarded from this form. Refund it at the counter if needed.`, { title: 'Payment discarded' });
+        const p = state.heldPayment;
+        toast.warning(p ? `The ${inr(p.amount)} received by ${methodLabel(p.payment.method)} was not recorded. Return it to the patient.` : 'Payment discarded.', { title: 'Payment discarded' });
         state.heldPayment = null;
         renderNotice('');
         renderButtons();
