@@ -299,6 +299,10 @@ function applyNavPermissions() {
     const li = a.closest('li');
     if (li) li.hidden = !canView(a.dataset.route);
   });
+  // A group whose links are all hidden (e.g. "Hospital" for doctors) loses its heading too.
+  $$('#sidebar .nav-group').forEach((group) => {
+    group.hidden = !group.querySelector('.nav-list > li:not([hidden])');
+  });
   updateNavMarker();
 }
 

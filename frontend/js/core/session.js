@@ -39,12 +39,17 @@ export const PERMISSIONS = Object.freeze({
   'users.manage': ADMIN, //              /users (all methods)
   'admin.backup': ADMIN, //              GET  /admin/backup
   'admin.settings': ADMIN, //            PUT  /admin/settings
+  // Screens only (the API still lets doctors read these lists: other screens use them).
+  'doctors.view': DESK, //               #/doctors     — roster management is a front-desk job
+  'departments.view': DESK, //           #/departments — fees & load overview for the desk
 });
 
 /** Screens that need a permission beyond being signed in. */
 const ROUTE_PERMISSION = Object.freeze({
   register: 'patients.register',
   staff: 'users.manage',
+  doctors: 'doctors.view',
+  departments: 'departments.view',
 });
 
 /** Routes that work without a session. */

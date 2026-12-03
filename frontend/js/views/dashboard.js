@@ -13,7 +13,7 @@ import { createPoller } from '../core/poller.js';
 import { getDepartments, on } from '../core/store.js';
 import { deptStyle, deptMeta } from '../core/departments.js';
 import { POLL } from '../config.js';
-import { can, getUser, greetingName } from '../core/session.js';
+import { can, canView, getUser, greetingName } from '../core/session.js';
 import { icon } from '../components/icons.js';
 import { statCard, skeleton, errorState, emptyState, sectionHeader } from '../components/ui.js';
 import { openPatientDrawer } from '../components/drawer.js';
@@ -235,16 +235,22 @@ function metricsHtml() {
       </div>
       <p class="dash-metric-hint">consultations + appointments</p>
     </div>
-    <a class="dash-metric is-link" href="#/doctors">
-      <span class="dash-metric-icon tone-neutral" aria-hidden="true">${icon('user', { size: 17 })}</span>
+    ${doctorsMetric()}`;
+}
+
+/** "Doctors on duty" links to the Doctors screen only for roles that can open it. */
+function doctorsMetric() {
+  const inner = html`<span class="dash-metric-icon tone-neutral" aria-hidden="true">${icon('user', { size: 17 })}</span>
       <div>
         <p class="dash-metric-label">Doctors on duty</p>
         <p class="dash-metric-value num"><span data-metric="doctors">0</span><span class="dash-metric-of">/<span data-metric="doctors-total">0</span></span></p>
       </div>
       <div class="dash-metric-meter" role="img" data-metric="meter">
         <span></span>
-      </div>
-    </a>`;
+      </div>`;
+  return canView('doctors')
+    ? html`<a class="dash-metric is-link" href="#/doctors">${inner}</a>`
+    : html`<div class="dash-metric">${inner}</div>`;
 }
 
 function updateMetrics(root, s, { intro }) {

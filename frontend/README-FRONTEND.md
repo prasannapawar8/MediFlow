@@ -167,9 +167,11 @@ const off = onSession(({ user, config, reason }) => …);   // sign-in, sign-out
   Never test `user.role` directly in a view: add or reuse an action. The server enforces the same table;
   the UI only avoids offering what would fail.
 - **Routes:** `canView(id)` hides nav items and replaces screens a role can't use with a polite
-  "You don't have access" card (`register` needs `patients.register`, `staff` needs `users.manage`).
-- **Today:** doctors don't see Register / Book / Collect payment / Add doctor, and their availability switches
-  are read-only; reception can't add doctors or open Staff & settings. Doctors land on
+  "You don't have access" card (`register` needs `patients.register`, `staff` needs `users.manage`,
+  `doctors` needs `doctors.view`, `departments` needs `departments.view`). A nav group whose links are all
+  hidden loses its heading too.
+- **Today:** doctors see Dashboard, Queue, Appointments, AI Prediction and the display board only (no Register,
+  Doctors, Departments, Book / Collect payment); reception can't add doctors or open Staff & settings. Doctors land on
   `#/queue?department=<their department>` (`homePath()`).
 - **Boot** (main.js): `refreshSession()` loads `/config` and `/auth/me` in parallel, then the router starts with a
   **guard**: `needs_setup` → `#/setup`; signed out on a non-public route → `#/login?next=…`; `must_change_password`
