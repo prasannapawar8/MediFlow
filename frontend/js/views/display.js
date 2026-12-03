@@ -1,7 +1,8 @@
 /**
  * Queue Display Board — full-screen waiting-room TV (#/display).
- * main.js adds body.is-display (no sidebar/topbar). The board pins data-theme="dark" on its own
- * root, so it is dark navy in both app themes and every shared component inside renders dark.
+ * main.js adds body.is-display (no sidebar/topbar). The board has its own theme, independent of
+ * the app's: dark navy by default (best on a TV), or a light "daylight" board for bright waiting
+ * rooms. The choice is remembered per screen (localStorage) and pinned as data-theme on the root.
  *
  * Polls GET /display every POLL.display ms. Tokens that became "Called" since the previous poll
  * flash for 6 s, are announced in the footer and, if the voice toggle is on, spoken aloud.
@@ -21,12 +22,13 @@ import { POLL } from '../config.js';
 import { hospitalName } from '../core/session.js';
 import { icon } from '../components/icons.js';
 import { errorState } from '../components/ui.js';
-import { animateNumber, flashChange, stagger } from '../core/motion.js';
+import { animateNumber, flashChange, stagger, withViewTransition } from '../core/motion.js';
 import { splitFlap } from '../core/split-flap.js';
 
 const FLASH_MS = 6000;
 const PULSE_MS = 2400; // period of the shared "Called" pulse (matches board-called in display.css)
 const VOICE_KEY = 'mediflow_display_voice';
+const THEME_KEY = 'mediflow_display_theme'; // read before first paint by js/boot-theme.js too
 
 const TIME_FMT = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
 const DATE_FMT = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
@@ -50,6 +52,25 @@ function writeVoicePref(on) {
   }
 }
 
+function readThemePref() {
+  try {
+    return localStorage.getItem(THEME_KEY) === 'light' ? 'light' : 'dark';
+  } catch {
+    return 'dark';
+  }
+}
+
+function writeThemePref(theme) {
+  try {
+    localStorage.setItem(THEME_KEY, theme);
+  } catch {
+    /* private mode: preference just isn't remembered */
+  }
+}
+
+const themeIcon = (theme) => icon(theme === 'dark' ? 'sun' : 'moon', { size: 18 });
+const themeLabel = (theme) => (theme === 'dark' ? 'Switch to light board' : 'Switch to dark board');
+
 /** "T009" → "T 0 0 9" so the synthesiser reads each character. */
 const spellToken = (t) => String(t).split('').join(' ');
 
@@ -61,8 +82,8 @@ const brandMark = html`<svg class="board-mark" viewBox="0 0 32 32" aria-hidden="
     <path d="M7.5 16h4l1.8-3.2 2.9 6.4 2.3-4.6 1.3 1.4h4.7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
   </svg>`;
 
-function shell(voiceOn) {
-  return html`<div class="board" data-theme="dark">
+function shell(voiceOn, theme) {
+  return html`<div class="board" data-theme="${theme}">
     <header class="board-head">
       <div class="board-brand">
         ${brandMark}
@@ -86,6 +107,7 @@ function shell(voiceOn) {
         ${hasSpeech && html`<button type="button" class="board-ctl" data-voice aria-pressed="${voiceOn ? 'true' : 'false'}" aria-label="Voice announcements" title="Voice announcements">
           ${icon(voiceOn ? 'volume-2' : 'volume-x', { size: 18 })}<span data-voice-label>${voiceOn ? 'Voice on' : 'Voice off'}</span>
         </button>`}
+        <button type="button" class="board-ctl is-icon" data-board-theme aria-label="${themeLabel(theme)}" title="${themeLabel(theme)}">${themeIcon(theme)}</button>
         <button type="button" class="board-ctl is-icon" data-fullscreen aria-label="Full screen" title="Full screen">${icon('maximize', { size: 18 })}</button>
         <a class="board-ctl" href="#/dashboard" title="Exit display (Esc)">${icon('log-out', { size: 18 })}<span>Exit</span></a>
       </div>
@@ -178,7 +200,8 @@ export default {
   subtitle: 'Waiting-room screen',
   mount(el, ctx) {
     let voiceOn = hasSpeech && readVoicePref();
-    el.innerHTML = shell(voiceOn);
+    let theme = readThemePref();
+    el.innerHTML = shell(voiceOn, theme);
 
     const board = $('.board', el);
     const grid = $('[data-grid]', el);
@@ -232,6 +255,19 @@ export default {
       voiceBtn.innerHTML = html`${icon(voiceOn ? 'volume-2' : 'volume-x', { size: 18 })}<span data-voice-label>${voiceOn ? 'Voice on' : 'Voice off'}</span>`;
       if (voiceOn) speak('Voice announcements on.');
       else window.speechSynthesis.cancel();
+    });
+
+    /* ---------- board theme (cross-fades where View Transitions are supported) */
+    const themeBtn = $('[data-board-theme]', el);
+    themeBtn.addEventListener('click', () => {
+      theme = theme === 'dark' ? 'light' : 'dark';
+      writeThemePref(theme);
+      withViewTransition(() => {
+        board.dataset.theme = theme;
+        themeBtn.innerHTML = themeIcon(theme);
+        themeBtn.setAttribute('aria-label', themeLabel(theme));
+        themeBtn.title = themeLabel(theme);
+      });
     });
 
     /* ---------- full screen */

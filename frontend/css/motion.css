@@ -154,7 +154,8 @@ html.theme-reveal::view-transition-new(root) {
   transition: opacity 320ms var(--ease-out), visibility 0s linear 320ms;
 }
 
-html.boot-display .boot-splash { background: #0B1220; }
+html.boot-display:not(.boot-display-light) .boot-splash { background: #0B1220; }
+html.boot-display-light .boot-splash { background: #EDF2F9; }
 
 .boot-mark {
   filter: drop-shadow(0 10px 24px color-mix(in srgb, var(--primary) 35%, transparent));
@@ -175,7 +176,8 @@ html.boot-display .boot-splash { background: #0B1220; }
   animation: boot-fade-up 480ms var(--ease-out) 120ms both;
 }
 
-html.boot-display .boot-name { color: #E6ECF5; }
+html.boot-display:not(.boot-display-light) .boot-name { color: #E6ECF5; }
+html.boot-display-light .boot-name { color: #0B1630; }
 
 .boot-bar {
   position: relative;

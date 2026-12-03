@@ -1,7 +1,7 @@
 /* ==========================================================================
    Queue Display Board (.board-*)
-   Full-screen TV layout. The root carries data-theme="dark", so every token inside
-   resolves to the dark palette in both app themes. Sizes are in em off a root font
+   Full-screen TV layout with its own theme (dark by default, light on request): the root
+   carries data-theme, so every token inside follows the board's theme, not the app's. Sizes are in em off a root font
    size that follows the viewport, so the same layout fits 1920×1080 and 1366×768.
    ========================================================================== */
 
@@ -17,6 +17,12 @@
   --board-ink-3: #6F7F99;
   --board-called: var(--warning);
   --board-consult: var(--info);
+  /* Neutral washes over the tile colour (white on dark, navy on light). */
+  --board-fill-1: rgba(255, 255, 255, 0.025);
+  --board-fill-2: rgba(255, 255, 255, 0.05);
+  --board-fill-3: rgba(255, 255, 255, 0.08);
+  --board-line-strong: rgba(255, 255, 255, 0.22);
+  --board-tile-shadow: 0 0 0 0 transparent;
 
   position: relative;
   display: grid;
@@ -125,7 +131,7 @@
   padding: 0.45em 0.95em;
   border-radius: var(--r-full);
   border: 1px solid var(--board-line);
-  background: rgba(255, 255, 255, 0.02);
+  background: var(--board-fill-1);
   font-size: 0.95em;
   font-weight: var(--fw-semibold);
   color: var(--board-ink-2);
@@ -200,7 +206,7 @@
   padding: 0 0.95em;
   border-radius: var(--r);
   border: 1px solid var(--board-line);
-  background: rgba(255, 255, 255, 0.03);
+  background: var(--board-fill-1);
   color: var(--board-ink-2);
   font-size: 0.95em;
   font-weight: var(--fw-semibold);
@@ -221,7 +227,7 @@
 }
 
 .board-ctl:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--board-fill-3);
   color: var(--board-ink);
 }
 
@@ -279,6 +285,7 @@
   border-radius: var(--r-lg);
   border: 1px solid var(--board-line);
   background: linear-gradient(180deg, var(--board-tile) 0%, var(--board-tile-2) 100%);
+  box-shadow: var(--board-tile-shadow);
   overflow: hidden;
 }
 
@@ -345,7 +352,7 @@
   flex: 0 0 auto;
   padding: 0.3em 0.75em;
   border-radius: var(--r-full);
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--board-fill-2);
   border: 1px solid var(--board-line);
   font-size: 0.95em;
   color: var(--board-ink-2);
@@ -495,7 +502,7 @@
 .board-next-token {
   padding: 0.25em 0.65em;
   border-radius: var(--r-sm);
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--board-fill-2);
   border: 1px solid var(--board-line);
   font-family: var(--mono);
   font-size: 1.3em;
@@ -508,8 +515,8 @@
    never the department colour (that is identity: top rule + icon only). */
 .board-next-token:first-child {
   color: var(--board-ink);
-  border-color: rgba(255, 255, 255, 0.22);
-  background: rgba(255, 255, 255, 0.09);
+  border-color: var(--board-line-strong);
+  background: var(--board-fill-3);
 }
 
 .board-next-empty {
@@ -568,12 +575,12 @@
 }
 
 @keyframes board-flash {
-  0% { border-color: var(--board-line); box-shadow: 0 0 0 0 transparent; }
+  0% { border-color: var(--board-line); box-shadow: var(--board-tile-shadow); }
   8%, 72% {
     border-color: color-mix(in srgb, var(--board-called) 70%, transparent);
     box-shadow: 0 0 0 0.2em color-mix(in srgb, var(--board-called) 40%, transparent), 0 0 2.4em color-mix(in srgb, var(--board-called) 20%, transparent);
   }
-  100% { border-color: var(--board-line); box-shadow: 0 0 0 0 transparent; }
+  100% { border-color: var(--board-line); box-shadow: var(--board-tile-shadow); }
 }
 
 @keyframes board-new {
@@ -627,7 +634,7 @@
   width: 1.75em;
   height: 1.75em;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.07);
+  background: var(--board-fill-3);
   font-family: var(--mono);
   font-size: 0.9em;
   font-weight: var(--fw-bold);
@@ -680,7 +687,7 @@
   padding: 0.6em 0.6em 0.6em 1.1em;
   border-radius: var(--r-lg);
   border: 1px solid var(--board-line);
-  background: rgba(255, 255, 255, 0.025);
+  background: var(--board-fill-1);
   transition: background-color var(--t-slow) var(--ease), border-color var(--t-slow) var(--ease);
 }
 
@@ -780,6 +787,82 @@ html:has(body.is-display) {
 body.is-display {
   background: #07101F;
 }
+
+body.is-display:has(.board[data-theme="light"]) {
+  background: #EDF2F9;
+}
+
+/* ------------------------------------------------------------ light board */
+
+/* Daylight variant for bright waiting rooms: white tiles on a soft blue-grey, deep navy ink.
+   Status colours come from the light token set (darker amber / blue), so contrast holds. */
+.board[data-theme="light"] {
+  --board-bg: #EDF2F9;
+  --board-glow: #D9E6FB;
+  --board-tile: #FFFFFF;
+  --board-tile-2: #FAFCFE;
+  --board-line: rgba(16, 36, 72, 0.11);
+  --board-ink: #0B1630;
+  --board-ink-2: #3B4A63;
+  --board-ink-3: #67758C;
+  --board-fill-1: rgba(16, 36, 72, 0.025);
+  --board-fill-2: rgba(16, 36, 72, 0.04);
+  --board-fill-3: rgba(16, 36, 72, 0.07);
+  --board-line-strong: rgba(16, 36, 72, 0.24);
+  --board-tile-shadow: 0 1px 2px rgba(16, 36, 72, 0.05), 0 0.9em 2.2em -1.2em rgba(16, 36, 72, 0.18);
+}
+
+.board[data-theme="light"]::before {
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--primary) 9%, transparent), transparent);
+}
+
+.board[data-theme="light"]::after {
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--info) 6%, transparent), transparent);
+}
+
+/* On white, accents get darker instead of lighter. */
+.board[data-theme="light"] .board-tile {
+  --dept-ink: color-mix(in srgb, var(--dept) 85%, #000);
+}
+
+.board[data-theme="light"] .board-tile-icon {
+  background: color-mix(in srgb, var(--dept) 12%, transparent);
+}
+
+.board[data-theme="light"] .board-now-item {
+  background: color-mix(in srgb, var(--tone) 9%, var(--board-tile));
+}
+
+.board[data-theme="light"] .board-now-item.is-called .board-token {
+  color: color-mix(in srgb, var(--board-called) 62%, #000);
+}
+
+.board[data-theme="light"] .board-status {
+  color: color-mix(in srgb, var(--tone) 78%, #000);
+}
+
+.board[data-theme="light"] .board-info {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--primary) 7%, var(--board-tile)) 0%, var(--board-tile-2) 100%);
+}
+
+.board[data-theme="light"] .board-step-n.is-called,
+.board[data-theme="light"] .board-amber {
+  color: color-mix(in srgb, var(--board-called) 70%, #000);
+}
+
+.board[data-theme="light"] .board-announce-token {
+  color: var(--board-ink);
+}
+
+.board[data-theme="light"] .board-foot {
+  background: var(--board-tile);
+  box-shadow: var(--board-tile-shadow);
+}
+
+.board[data-theme="light"].is-announcing .board-foot {
+  background: color-mix(in srgb, var(--board-called) 12%, var(--board-tile));
+}
+
 
 /* ----------------------------------------------------------------- error */
 

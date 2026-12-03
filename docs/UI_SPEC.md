@@ -145,7 +145,7 @@ CSS component classes (in `css/components.css`): `.card`, `.card-header`, `.btn`
    department colour, name, qualification, department chip, availability switch), "Add doctor" modal.
 7. **Departments** `#/departments` — 7 cards with department colour/icon, consultation & appointment
    fee, doctors available/total, waiting now, est. wait for new patient, buttons Register / Book / View queue.
-8. **Display board** `#/display` — full-screen dark navy TV layout: hospital name, big clock, grid of
+8. **Display board** `#/display` — full-screen TV layout, dark navy by default with a light "daylight" option (sun/moon button, remembered per screen): hospital name, big clock, grid of
    department tiles with **Now serving** tokens (large mono), **Up next** tokens, waiting count and
    est. wait. Newly called tokens flash for 6 s; optional voice announcement toggle
    (`speechSynthesis`: "Token T 0 0 9, please proceed to Cardiology"). Exit button. Polls every 5 s.

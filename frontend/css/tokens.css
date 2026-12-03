@@ -1,11 +1,13 @@
 /* ==========================================================================
    MediFlow design tokens — "clinical calm"
-   Light theme on :root, dark theme on [data-theme="dark"].
+   Light theme on :root (and on [data-theme="light"], so a subtree can opt back into light
+   inside the dark app), dark theme on [data-theme="dark"].
    Use the semantic tokens (--text-2, --surface-2, --success-bg …) in views,
    never raw hex values, so both themes keep working.
    ========================================================================== */
 
-:root {
+:root,
+[data-theme="light"] {
   /* ---- Surfaces & text ---- */
   --bg: #F4F7FB;
   --surface: #FFFFFF;

@@ -226,7 +226,7 @@ function onRouteChange({ id, query }) {
   updateNavMarker();
   document.body.classList.toggle('is-display', id === 'display');
   document.body.classList.toggle('is-auth', AUTH_ROUTES.has(id));
-  document.documentElement.classList.remove('boot-display', 'boot-auth');
+  document.documentElement.classList.remove('boot-display', 'boot-display-light', 'boot-auth');
   document.body.dataset.route = id;
   emit('route:changed', { id, query });
 }
